@@ -16,6 +16,7 @@ protocol DisplayData: Hashable, AvatarProviding {
     var avatar: URL? { get }
     var date: String? { get }
     var overlay: DisplayOverlay? { get }
+    var watchProgressAid: Int? { get }
 }
 
 extension DisplayData {
