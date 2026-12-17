@@ -3,10 +3,6 @@ name: Build tvOS app
 on:
   pull_request:
     branches: [main]
-  push:
-    branches:
-      - main
-      - feature/watch-progress-bars
   workflow_dispatch:
 
 permissions:
