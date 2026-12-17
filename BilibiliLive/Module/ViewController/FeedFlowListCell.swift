@@ -17,6 +17,10 @@ final class FeedFlowListCell: BLMotionCollectionViewCell {
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
     private let overlayView = BLOverlayView()
+    private let watchProgressTrack = UIView()
+    private let watchProgressFill = CALayer()
+    private var watchProgressFraction: CGFloat = 0
+    private var currentWatchProgressAid: Int?
     private var isCurrent = false
 
     override func setup() {
@@ -49,6 +53,19 @@ final class FeedFlowListCell: BLMotionCollectionViewCell {
         }
         overlayView.fontSize = 14
 
+        // Keep the strip at the very bottom edge of the thumbnail, below the
+        // existing play-count and duration labels.
+        imageView.addSubview(watchProgressTrack)
+        watchProgressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.28)
+        watchProgressTrack.isHidden = true
+        watchProgressTrack.layer.addSublayer(watchProgressFill)
+        watchProgressFill.backgroundColor = UIColor(red: 0.92, green: 0.18, blue: 0.23, alpha: 1).cgColor
+        watchProgressTrack.snp.makeConstraints { make in
+            make.leading.trailing.bottom.equalToSuperview()
+            make.height.equalTo(4)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(handleWatchProgressDidUpdate), name: .watchProgressDidUpdate, object: nil)
+
         blurBackgroundView.contentView.addSubview(titleLabel)
         blurBackgroundView.contentView.addSubview(metaLabel)
 
@@ -71,7 +88,15 @@ final class FeedFlowListCell: BLMotionCollectionViewCell {
         metaLabel.numberOfLines = 1
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        watchProgressFill.frame = CGRect(x: 0, y: 0, width: watchProgressTrack.bounds.width * watchProgressFraction, height: watchProgressTrack.bounds.height)
+    }
+
     func configure(with item: FeedFlowItem, isCurrent: Bool) {
+        WatchProgressStore.shared.refreshIfNeeded()
+        currentWatchProgressAid = item.aid
+        updateWatchProgress()
         titleLabel.text = item.title
         metaLabel.text = item.listMetaText
         self.isCurrent = isCurrent
@@ -112,9 +137,32 @@ final class FeedFlowListCell: BLMotionCollectionViewCell {
         onLongPress?()
     }
 
+    @objc private func handleWatchProgressDidUpdate() {
+        updateWatchProgress()
+    }
+
+    private func updateWatchProgress() {
+        guard let progress = WatchProgressStore.shared.progress(for: currentWatchProgressAid), progress > 0 else {
+            watchProgressFraction = 0
+            watchProgressTrack.isHidden = true
+            setNeedsLayout()
+            return
+        }
+        watchProgressFraction = min(max(progress, 0), 1)
+        watchProgressTrack.isHidden = false
+        setNeedsLayout()
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         onLongPress = nil
+        currentWatchProgressAid = nil
+        watchProgressFraction = 0
+        watchProgressTrack.isHidden = true
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: .watchProgressDidUpdate, object: nil)
     }
 
     private func updateAppearance() {
