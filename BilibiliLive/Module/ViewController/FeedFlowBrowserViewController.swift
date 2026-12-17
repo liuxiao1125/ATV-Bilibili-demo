@@ -183,6 +183,7 @@ class FeedFlowBrowserViewController: UIViewController, BLTabBarContentVCProtocol
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        WatchProgressStore.shared.refreshIfNeeded(force: true)
         isPresentingFeedFlow = false
         guard !autoReloadIfNeeded() else { return }
         syncSelectionFromSequenceProvider()

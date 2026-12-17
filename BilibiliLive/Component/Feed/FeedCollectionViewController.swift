@@ -16,12 +16,72 @@ protocol DisplayData: Hashable, AvatarProviding {
     var avatar: URL? { get }
     var date: String? { get }
     var overlay: DisplayOverlay? { get }
+    var watchProgressAid: Int? { get }
 }
 
 extension DisplayData {
     var avatar: URL? { return nil }
     var date: String? { return nil }
     var overlay: DisplayOverlay? { return nil }
+    var watchProgressAid: Int? { return nil }
+}
+
+extension Notification.Name {
+    static let watchProgressDidUpdate = Notification.Name("WatchProgressDidUpdate")
+}
+
+/// Shared cache of Bilibili cloud watch history. Cards only read this cache;
+/// history is fetched once and reused by every feed/card implementation.
+final class WatchProgressStore {
+    static let shared = WatchProgressStore()
+
+    private var progressByAid = [Int: CGFloat]()
+    private var lastRefreshAt = Date.distantPast
+    private var refreshStartedAt = Date.distantPast
+    private var isRefreshing = false
+
+    private init() {}
+
+    func progress(for aid: Int?) -> CGFloat? {
+        guard let aid, aid > 0 else { return nil }
+        return progressByAid[aid]
+    }
+
+    func refreshIfNeeded(force: Bool = false) {
+        let now = Date()
+        if isRefreshing {
+            // Recover from a failed request callback so a later screen can retry.
+            guard now.timeIntervalSince(refreshStartedAt) > 30 else { return }
+            isRefreshing = false
+        }
+        guard force || now.timeIntervalSince(lastRefreshAt) >= 120 else { return }
+
+        isRefreshing = true
+        refreshStartedAt = now
+        WebRequest.requestWatchProgressHistory { [weak self] history in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                var updated = [Int: CGFloat]()
+                for item in history where item.aid > 0 && updated[item.aid] == nil {
+                    let fraction: CGFloat
+                    if item.progress < 0 {
+                        fraction = 1
+                    } else if item.duration > 0 {
+                        fraction = min(max(CGFloat(item.progress) / CGFloat(item.duration), 0), 1)
+                    } else {
+                        continue
+                    }
+                    if fraction > 0 {
+                        updated[item.aid] = fraction
+                    }
+                }
+                self.progressByAid = updated
+                self.lastRefreshAt = Date()
+                self.isRefreshing = false
+                NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
+            }
+        }
+    }
 }
 
 struct AnyDispplayData: Hashable {
@@ -158,6 +218,11 @@ class FeedCollectionViewController: UIViewController {
         }
         collectionView.dataSource = dataSource
         collectionView.delegate = self
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        WatchProgressStore.shared.refreshIfNeeded(force: true)
     }
 
     // MARK: - Private

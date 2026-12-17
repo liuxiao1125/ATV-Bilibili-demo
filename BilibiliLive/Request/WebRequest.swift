@@ -314,6 +314,17 @@ extension WebRequest {
         }
     }
 
+    /// Fetch a larger first page for card progress matching without changing
+    /// the visible History page's existing pagination behavior.
+    static func requestWatchProgressHistory(complete: (([HistoryData]) -> Void)?) {
+        request(url: "https://api.bilibili.com/x/v2/history", parameters: ["pn": 1, "ps": 100]) {
+            (result: Result<[HistoryData], RequestError>) in
+            if let data = try? result.get() {
+                complete?(data)
+            }
+        }
+    }
+
     static func requestTopFeedRecommend(pageIndex: Int, pageSize: Int = 12) async throws -> WebTopFeedRecommendResponse {
         let safePageIndex = max(pageIndex, 1)
         let safePageSize = min(max(pageSize, 1), 30)
@@ -712,6 +723,7 @@ struct HistoryData: DisplayData, Codable {
     // displayData
     let title: String
     var ownerName: String { owner.name }
+    var watchProgressAid: Int? { aid > 0 ? aid : nil }
     var avatar: URL? {
         if owner.face != nil {
             return URL(string: owner.face!)
@@ -726,7 +738,7 @@ struct HistoryData: DisplayData, Codable {
     var overlay: DisplayOverlay? {
         var leftItems = [DisplayOverlay.DisplayOverlayItem]()
         var rightItems = [DisplayOverlay.DisplayOverlayItem]()
-        rightItems.append(DisplayOverlay.DisplayOverlayItem(icon: nil, text: "\(TimeInterval(progress).timeString())/\(TimeInterval(duration).timeString())"))
+        rightItems.append(DisplayOverlay.DisplayOverlayItem(icon: nil, text: TimeInterval(duration).timeString()))
         return DisplayOverlay(leftItems: leftItems, rightItems: rightItems)
     }
 
@@ -862,6 +874,7 @@ struct VideoDetail: Codable, Hashable {
                 let cid: Int
                 let arc: Arc
                 let title: String
+                var watchProgressAid: Int? { aid > 0 ? aid : nil }
 
                 struct Arc: Codable, Hashable {
                     let pic: URL
@@ -889,6 +902,7 @@ struct VideoDetail: Codable, Hashable {
 }
 
 extension VideoDetail: DisplayData {
+    var watchProgressAid: Int? { View.aid }
     var title: String { View.title }
     var ownerName: String { View.owner.name }
     var pic: URL? { View.pic }
