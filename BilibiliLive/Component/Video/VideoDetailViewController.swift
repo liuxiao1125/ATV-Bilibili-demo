@@ -691,7 +691,7 @@ extension VideoDetailViewController: UICollectionViewDataSource {
         case recommandCollectionView:
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: String(describing: RelatedVideoCell.self), for: indexPath) as! RelatedVideoCell
             if let related = data?.Related[indexPath.row] {
-                cell.update(data: related, playCount: related.stat.view.numberString(), publishDate: related.date)
+                cell.update(data: related)
             }
             return cell
         default:
@@ -763,73 +763,62 @@ extension VideoDetailViewController {
 class RelatedVideoCell: BLMotionCollectionViewCell {
     let titleLabel = MarqueeLabel()
     let imageView = UIImageView()
-    private let metadataRow = UIStackView()
-    private let playCountLabel = UILabel()
-    private let publishDateLabel = UILabel()
-    private var titleTopConstraint: Constraint?
+    private let overlayView = BLOverlayView()
+    private let upLabel = UILabel()
 
     override func setup() {
         super.setup()
         contentView.addSubview(imageView)
-        contentView.addSubview(metadataRow)
+        contentView.addSubview(overlayView)
         contentView.addSubview(titleLabel)
+        contentView.addSubview(upLabel)
 
         imageView.snp.makeConstraints { make in
             make.top.left.right.equalToSuperview()
-            make.width.equalTo(imageView.snp.height).multipliedBy(14.0 / 9)
+            make.width.equalTo(imageView.snp.height).multipliedBy(16.0 / 9)
         }
         imageView.layer.cornerRadius = 12
         imageView.clipsToBounds = true
         imageView.contentMode = .scaleAspectFill
 
-        metadataRow.axis = .horizontal
-        metadataRow.alignment = .center
-        metadataRow.distribution = .fill
-        metadataRow.spacing = 8
-        metadataRow.addArrangedSubview(playCountLabel)
-        metadataRow.addArrangedSubview(publishDateLabel)
-        metadataRow.snp.makeConstraints { make in
-            make.left.right.equalToSuperview()
-            make.top.equalTo(imageView.snp.bottom).offset(6)
-            make.height.equalTo(22)
+        overlayView.snp.makeConstraints { make in
+            make.edges.equalTo(imageView)
         }
-
-        [playCountLabel, publishDateLabel].forEach { label in
-            label.font = .systemFont(ofSize: 18, weight: .regular)
-            label.textColor = UIColor.white.withAlphaComponent(0.78)
-            label.lineBreakMode = .byTruncatingTail
-        }
-        playCountLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        publishDateLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        publishDateLabel.textAlignment = .right
+        overlayView.layer.cornerRadius = imageView.layer.cornerRadius
+        overlayView.clipsToBounds = true
 
         titleLabel.snp.makeConstraints { make in
-            make.left.right.bottom.equalToSuperview()
-            titleTopConstraint = make.top.equalTo(imageView.snp.bottom).offset(6).constraint
+            make.left.right.equalToSuperview()
+            make.top.equalTo(imageView.snp.bottom).offset(8)
         }
-        titleLabel.setContentHuggingPriority(.required, for: .vertical)
-        titleLabel.font = UIFont.systemFont(ofSize: 28)
+        titleLabel.font = UIFont.systemFont(ofSize: 28, weight: .semibold)
         titleLabel.fadeLength = 60
-        stopScroll()
+        titleLabel.holdScrolling = true
+
+        upLabel.snp.makeConstraints { make in
+            make.left.right.equalToSuperview()
+            make.top.equalTo(titleLabel.snp.bottom).offset(6)
+            make.bottom.equalToSuperview()
+        }
+        upLabel.font = UIFont.systemFont(ofSize: 20)
+        upLabel.textColor = UIColor(named: "titleColor")
+        upLabel.adjustsFontSizeToFitWidth = true
+        upLabel.minimumScaleFactor = 0.1
+        upLabel.lineBreakMode = .byTruncatingTail
     }
 
     func update(data: any DisplayData) {
         titleLabel.text = data.title
+        upLabel.text = [data.ownerName, data.date].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         imageView.kf.setImage(with: data.pic, options: [.processor(DownsamplingImageProcessor(size: CGSize(width: 360, height: 202))), .cacheOriginalImage])
 
-        // Only standard related-video recommendations carry both fields.
-        // UGC episode cards and discovery cards keep their original layout.
-        if let video = data as? VideoDetail.Info {
-            playCountLabel.text = "▶︎ " + (video.stat.view == 0 ? "-" : video.stat.view.numberString())
-            publishDateLabel.text = video.pubdate.map { DateFormatter.stringFor(timestamp: $0) } ?? ""
-            metadataRow.isHidden = false
-            titleTopConstraint?.update(offset: 34)
+        if let overlay = data.overlay {
+            overlayView.isHidden = false
+            overlayView.configure(overlay)
         } else {
-            playCountLabel.text = nil
-            publishDateLabel.text = nil
-            metadataRow.isHidden = true
-            titleTopConstraint?.update(offset: 6)
+            overlayView.isHidden = true
         }
+        upLabel.isHidden = upLabel.text?.isEmpty ?? true
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
@@ -853,10 +842,11 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        playCountLabel.text = nil
-        publishDateLabel.text = nil
-        metadataRow.isHidden = true
-        titleTopConstraint?.update(offset: 6)
+        titleLabel.text = nil
+        upLabel.text = nil
+        upLabel.isHidden = true
+        overlayView.isHidden = true
+        imageView.image = nil
         stopScroll()
     }
 }
