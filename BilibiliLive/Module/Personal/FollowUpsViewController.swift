@@ -10,7 +10,7 @@ import MarqueeLabel
 import SnapKit
 import UIKit
 
-class FollowUpsViewController: UIViewController {
+class FollowUpsViewController: UIViewController, BLTabBarContentVCProtocol {
     var collectionView: UICollectionView!
     var follows = [WebRequest.FollowingUser]() {
         didSet {
@@ -21,6 +21,7 @@ class FollowUpsViewController: UIViewController {
     var page = 1
     var finished = false
     var requesting = false
+    private var requestGeneration = 0
     override func viewDidLoad() {
         super.viewDidLoad()
         let layout = UICollectionViewCompositionalLayout {
@@ -34,11 +35,30 @@ class FollowUpsViewController: UIViewController {
         collectionView.delegate = self
         view.addSubview(collectionView)
         collectionView.makeConstraintsToBindToSuperview()
+        reloadData()
+    }
+
+    func reloadData() {
+        guard isViewLoaded else { return }
+
+        requestGeneration += 1
+        let generation = requestGeneration
+        page = 1
+        finished = false
+        follows = []
+        requesting = true
+
         Task {
-            requesting = true
             do {
-                follows = try await WebRequest.requestFollowing(page: 1)
-            } catch {}
+                let firstPage = try await WebRequest.requestFollowing(page: 1)
+                guard generation == requestGeneration else { return }
+                follows = firstPage
+                finished = firstPage.count < 40
+            } catch {
+                guard generation == requestGeneration else { return }
+                finished = true
+            }
+            guard generation == requestGeneration else { return }
             requesting = false
         }
     }
@@ -99,15 +119,20 @@ extension FollowUpsViewController: UICollectionViewDelegate {
             return
         }
         requesting = true
+        let generation = requestGeneration
         Task {
             do {
-                page += 1
-                let next = try await WebRequest.requestFollowing(page: page)
+                let nextPage = page + 1
+                let next = try await WebRequest.requestFollowing(page: nextPage)
+                guard generation == requestGeneration else { return }
+                page = nextPage
                 finished = next.count < 40
                 follows.append(contentsOf: next)
             } catch {
+                guard generation == requestGeneration else { return }
                 finished = true
             }
+            guard generation == requestGeneration else { return }
             requesting = false
         }
     }
