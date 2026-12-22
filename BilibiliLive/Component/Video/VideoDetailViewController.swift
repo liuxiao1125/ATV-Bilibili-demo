@@ -766,7 +766,7 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
     private let metadataRow = UIStackView()
     private let playCountLabel = UILabel()
     private let publishDateLabel = UILabel()
-    private var metadataHeightConstraint: Constraint?
+    private var titleTopConstraint: Constraint?
 
     override func setup() {
         super.setup()
@@ -790,8 +790,8 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         metadataRow.addArrangedSubview(publishDateLabel)
         metadataRow.snp.makeConstraints { make in
             make.left.right.equalToSuperview()
-            make.top.equalTo(imageView.snp.bottom).offset(7)
-            metadataHeightConstraint = make.height.equalTo(0).constraint
+            make.top.equalTo(imageView.snp.bottom).offset(6)
+            make.height.equalTo(22)
         }
 
         [playCountLabel, publishDateLabel].forEach { label in
@@ -805,7 +805,7 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
 
         titleLabel.snp.makeConstraints { make in
             make.left.right.bottom.equalToSuperview()
-            make.top.equalTo(metadataRow.snp.bottom).offset(6)
+            titleTopConstraint = make.top.equalTo(imageView.snp.bottom).offset(6).constraint
         }
         titleLabel.setContentHuggingPriority(.required, for: .vertical)
         titleLabel.font = UIFont.systemFont(ofSize: 28)
@@ -822,11 +822,13 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         if let video = data as? VideoDetail.Info {
             playCountLabel.text = "▶︎ " + (video.stat.view == 0 ? "-" : video.stat.view.numberString())
             publishDateLabel.text = video.pubdate.map { DateFormatter.stringFor(timestamp: $0) } ?? ""
-            metadataHeightConstraint?.update(offset: 22)
+            metadataRow.isHidden = false
+            titleTopConstraint?.update(offset: 34)
         } else {
             playCountLabel.text = nil
             publishDateLabel.text = nil
-            metadataHeightConstraint?.update(offset: 0)
+            metadataRow.isHidden = true
+            titleTopConstraint?.update(offset: 6)
         }
     }
 
@@ -853,7 +855,8 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         super.prepareForReuse()
         playCountLabel.text = nil
         publishDateLabel.text = nil
-        metadataHeightConstraint?.update(offset: 0)
+        metadataRow.isHidden = true
+        titleTopConstraint?.update(offset: 6)
         stopScroll()
     }
 }
