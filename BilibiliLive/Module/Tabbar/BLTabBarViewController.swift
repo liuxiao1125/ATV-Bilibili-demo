@@ -24,6 +24,17 @@ class BLTabBarViewController: UITabBarController, UITabBarControllerDelegate {
         reloadTabs(animated: false)
     }
 
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        // Selecting the already active tab means refresh, not navigation.
+        // Returning false keeps tvOS focus on the tab bar instead of moving it into the page.
+        guard viewController === tabBarController.selectedViewController else {
+            return true
+        }
+
+        (viewController as? BLTabBarContentVCProtocol)?.reloadData()
+        return false
+    }
+
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         super.pressesEnded(presses, with: event)
         guard let buttonPress = presses.first?.type else { return }
