@@ -9,7 +9,7 @@ import Combine
 import Kingfisher
 import UIKit
 
-class SearchResultViewController: UIViewController {
+class SearchResultViewController: UIViewController, BLTabBarContentVCProtocol {
     var collectionView: UICollectionView!
     var dataSource: UICollectionViewDiffableDataSource<SearchList, Item>!
     var currentSnapshot: NSDiffableDataSourceSnapshot<SearchList, Item>!
@@ -51,6 +51,14 @@ class SearchResultViewController: UIViewController {
                     await self.performSearch(key: key)
                 }
             }
+    }
+
+    func reloadData() {
+        let key = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        Task { @MainActor in
+            await performSearch(key: key)
+        }
     }
 
     @MainActor
