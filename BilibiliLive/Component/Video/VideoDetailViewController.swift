@@ -764,14 +764,16 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
     let titleLabel = MarqueeLabel()
     let imageView = UIImageView()
     private let overlayView = BLOverlayView()
+    private let avatarView = UIImageView()
     private let upLabel = UILabel()
+    private let infoRow = UIStackView()
 
     override func setup() {
         super.setup()
         contentView.addSubview(imageView)
         contentView.addSubview(overlayView)
         contentView.addSubview(titleLabel)
-        contentView.addSubview(upLabel)
+        contentView.addSubview(infoRow)
 
         imageView.snp.makeConstraints { make in
             make.top.left.right.equalToSuperview()
@@ -795,11 +797,22 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         titleLabel.fadeLength = 60
         titleLabel.holdScrolling = true
 
-        upLabel.snp.makeConstraints { make in
+        infoRow.axis = .horizontal
+        infoRow.alignment = .center
+        infoRow.spacing = 8
+        infoRow.addArrangedSubview(avatarView)
+        infoRow.addArrangedSubview(upLabel)
+        infoRow.snp.makeConstraints { make in
             make.left.right.equalToSuperview()
             make.top.equalTo(titleLabel.snp.bottom).offset(6)
             make.bottom.equalToSuperview()
+            make.height.equalTo(28)
         }
+        avatarView.snp.makeConstraints { make in
+            make.size.equalTo(26)
+        }
+        avatarView.layer.cornerRadius = 13
+        avatarView.clipsToBounds = true
         upLabel.font = UIFont.systemFont(ofSize: 20)
         upLabel.textColor = UIColor(named: "titleColor")
         upLabel.adjustsFontSizeToFitWidth = true
@@ -811,6 +824,14 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         titleLabel.text = data.title
         upLabel.text = [data.ownerName, data.date].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         imageView.kf.setImage(with: data.pic, options: [.processor(DownsamplingImageProcessor(size: CGSize(width: 360, height: 202))), .cacheOriginalImage])
+
+        if let avatar = data.avatar(size: 240) {
+            avatarView.isHidden = false
+            avatarView.kf.setImage(with: avatar, options: [.processor(DownsamplingImageProcessor(size: CGSize(width: 80, height: 80))), .processor(RoundCornerImageProcessor(radius: .widthFraction(0.5))), .cacheSerializer(FormatIndicatedCacheSerializer.png)])
+        } else {
+            avatarView.image = nil
+            avatarView.isHidden = true
+        }
 
         if let overlay = data.overlay {
             overlayView.isHidden = false
@@ -844,6 +865,8 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         super.prepareForReuse()
         titleLabel.text = nil
         upLabel.text = nil
+        avatarView.image = nil
+        avatarView.isHidden = true
         upLabel.isHidden = true
         overlayView.isHidden = true
         imageView.image = nil
