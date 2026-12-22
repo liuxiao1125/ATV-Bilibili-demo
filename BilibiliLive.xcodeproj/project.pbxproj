@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000000000000000000001 /* TopShelfExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* TopShelfExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0A41EE192A630FEA0066444C /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = 0A41EE182A630FEA0066444C /* SwiftProtobuf */; };
 		2806E51E2C1593A000164C10 /* LookinServer in Frameworks */ = {isa = PBXBuildFile; productRef = 2806E51D2C1593A000164C10 /* LookinServer */; };
 		49078E47291BEA2400F556BD /* PocketSVG in Frameworks */ = {isa = PBXBuildFile; productRef = 49078E46291BEA2400F556BD /* PocketSVG */; };
@@ -25,6 +26,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		A1000000000000000000000D /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (A10000000000000000000001 /* TopShelfExtension.appex in Embed App Extensions */,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		undefined /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = F9B57348260F5F7600771ED5 /* Project object */; proxyType = 1; remoteGlobalIDString = A10000000000000000000004; remoteInfo = TopShelfExtension; };
+		A10000000000000000000002 /* TopShelfExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TopShelfExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		499C75F7293096EC003160FB /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -53,10 +57,14 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000005 /* TopShelfExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (); explicitFileTypes = {}; explicitFolders = (); path = TopShelfExtension; sourceTree = "<group>"; };
 		4930B8FD2D686DC30074E861 /* BilibiliLive */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (4930B97F2D686DC30074E861 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = BilibiliLive; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000007 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000008 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		F9B5734D260F5F7400771ED5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -86,6 +94,7 @@
 			children = (
 				4930B8FD2D686DC30074E861 /* BilibiliLive */,
 				F9B57351260F5F7400771ED5 /* Products */,
+				A10000000000000000000005 /* TopShelfExtension */,
 			);
 			sourceTree = "<group>";
 		};
@@ -100,6 +109,7 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A10000000000000000000004 /* TopShelfExtension */ = {isa = PBXNativeTarget; buildConfigurationList = A10000000000000000000009 /* Build configuration list for PBXNativeTarget "TopShelfExtension" */; buildPhases = (A10000000000000000000006 /* Sources */, A10000000000000000000007 /* Frameworks */, A10000000000000000000008 /* Resources */,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A10000000000000000000005 /* TopShelfExtension */,); name = TopShelfExtension; productName = TopShelfExtension; productReference = A10000000000000000000002 /* TopShelfExtension.appex */; productType = "com.apple.product-type.app-extension"; };
 		F9B5734F260F5F7400771ED5 /* BilibiliLive */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F9B57362260F5F7600771ED5 /* Build configuration list for PBXNativeTarget "BilibiliLive" */;
@@ -109,10 +119,12 @@
 				F9B5734D260F5F7400771ED5 /* Frameworks */,
 				F9B5734E260F5F7400771ED5 /* Resources */,
 				499C75F7293096EC003160FB /* Embed Frameworks */,
+				A1000000000000000000000D /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1000000000000000000000C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4930B8FD2D686DC30074E861 /* BilibiliLive */,
@@ -141,6 +153,7 @@
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
+		A1000000000000000000000C /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = A10000000000000000000004 /* TopShelfExtension */; targetProxy = A10000000000000000000003 /* PBXContainerItemProxy */; };
 		F9B57348260F5F7400771ED5 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
@@ -183,7 +196,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				F9B5734F260F5F7400771ED5 /* BilibiliLive */,
+				F9B5734F260F5F7600771ED5 /* BilibiliLive */,
+				A10000000000000000000004 /* TopShelfExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -231,6 +245,8 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		A1000000000000000000000A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = TopShelfExtension/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.etan.tv.BilibiliLive.TopShelf; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 3; TVOS_DEPLOYMENT_TARGET = 16.0; }; name = Debug; };
+		A1000000000000000000000B /* Release */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = TopShelfExtension/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.etan.tv.BilibiliLive.TopShelf; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 3; TVOS_DEPLOYMENT_TARGET = 16.0; }; name = Release; };
 		F9B57360260F5F7600771ED5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -413,6 +429,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A10000000000000000000009 /* Build configuration list for PBXNativeTarget "TopShelfExtension" */ = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000A /* Debug */, A1000000000000000000000B /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		F9B5734B260F5F7400771ED5 /* Build configuration list for PBXProject "BilibiliLive" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
