@@ -29,6 +29,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
     }
 
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        guard let url = URLContexts.first?.url,
+              url.scheme == "bilibili",
+              url.host == "video",
+              let aid = Int(url.pathComponents.last ?? ""),
+              aid > 0,
+              ApiRequest.isLogin(),
+              let root = window?.rootViewController
+        else { return }
+
+        let detail = VideoDetailViewController.create(aid: aid, cid: nil)
+        detail.present(from: root, direatlyEnterVideo: false)
+    }
+
     func showLogin() {
         replaceRootViewController(with: LoginViewController.create(), animated: false)
     }
