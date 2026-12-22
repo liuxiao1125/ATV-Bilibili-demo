@@ -54,5 +54,16 @@
 	<array>
 		<string>arm64</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.etan.tv.BilibiliLive.topshelf</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bilibili</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
