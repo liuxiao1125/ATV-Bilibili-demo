@@ -35,7 +35,7 @@ class TabBarPageVCFactory {
             let resultVC = SearchResultViewController()
             let searchVC = UISearchController(searchResultsController: resultVC)
             searchVC.searchResultsUpdater = resultVC
-            vc = UISearchContainerViewController(searchController: searchVC)
+            vc = BLSearchContainerViewController(searchController: searchVC, resultsController: resultVC)
         case .followBangumi:
             vc = FollowBangumiViewController()
         case .followUps:
@@ -57,5 +57,23 @@ class TabBarPageVCFactory {
         }
         vc.tabBarItem.accessibilityIdentifier = page.rawValue
         return vc
+    }
+}
+
+final class BLSearchContainerViewController: UISearchContainerViewController, BLTabBarContentVCProtocol {
+    private let resultsController: SearchResultViewController
+
+    init(searchController: UISearchController, resultsController: SearchResultViewController) {
+        self.resultsController = resultsController
+        super.init(searchController: searchController)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func reloadData() {
+        resultsController.reloadData()
     }
 }
