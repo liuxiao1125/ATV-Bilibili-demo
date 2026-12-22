@@ -8,14 +8,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: tvos-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build unsigned tvOS IPA
-    runs-on: xcode-27
+    name: Build unsigned tvOS IPA (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - macos-26
+          - xcode-27
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
 
     steps:
@@ -65,13 +67,13 @@ jobs:
           mkdir -p package/Payload
           cp -R "$APP_PATH" package/Payload/
           cd package
-          ditto -c -k --sequesterRsrc --keepParent Payload ../BilibiliLive-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload "../BilibiliLive-unsigned-${{ matrix.runner }}.ipa"
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: BilibiliLive-unsigned-IPA
-          path: BilibiliLive-unsigned.ipa
+          name: BilibiliLive-unsigned-IPA-${{ matrix.runner }}
+          path: BilibiliLive-unsigned-${{ matrix.runner }}.ipa
           if-no-files-found: error
           retention-days: 14
 
@@ -79,7 +81,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tvOS-build-diagnostics
+          name: tvOS-build-diagnostics-${{ matrix.runner }}
           path: |
             build.log
             build/BilibiliLive.xcresult
