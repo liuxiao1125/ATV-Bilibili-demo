@@ -691,7 +691,7 @@ extension VideoDetailViewController: UICollectionViewDataSource {
         case recommandCollectionView:
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: String(describing: RelatedVideoCell.self), for: indexPath) as! RelatedVideoCell
             if let related = data?.Related[indexPath.row] {
-                cell.update(data: related)
+                cell.update(data: related, playCount: related.stat.view.numberString(), publishDate: related.date)
             }
             return cell
         default:
@@ -747,9 +747,9 @@ extension VideoDetailViewController {
         UICollectionViewCompositionalLayout {
             _, _ in
             let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0),
-                                                  heightDimension: .estimated(200))
+                                                  heightDimension: .estimated(280))
             let item = NSCollectionLayoutItem(layoutSize: itemSize)
-            let groupSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(0.18), heightDimension: .estimated(200))
+            let groupSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(0.18), heightDimension: .estimated(280))
             let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, subitems: [item])
             let section = NSCollectionLayoutSection(group: group)
             section.contentInsets = .init(top: 40, leading: 0, bottom: 0, trailing: 0)
@@ -763,10 +763,15 @@ extension VideoDetailViewController {
 class RelatedVideoCell: BLMotionCollectionViewCell {
     let titleLabel = MarqueeLabel()
     let imageView = UIImageView()
+    private let metadataStackView = UIStackView()
+    private let playCountLabel = UILabel()
+    private let publishDateLabel = UILabel()
+
     override func setup() {
         super.setup()
         contentView.addSubview(imageView)
         contentView.addSubview(titleLabel)
+        contentView.addSubview(metadataStackView)
         imageView.snp.makeConstraints { make in
             make.top.left.right.equalToSuperview()
             make.width.equalTo(imageView.snp.height).multipliedBy(14.0 / 9)
@@ -774,19 +779,46 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         imageView.layer.cornerRadius = 12
         imageView.clipsToBounds = true
         imageView.contentMode = .scaleAspectFill
+
         titleLabel.snp.makeConstraints { make in
-            make.left.right.bottom.equalToSuperview()
+            make.left.right.equalToSuperview()
             make.top.equalTo(imageView.snp.bottom).offset(6)
+            make.height.greaterThanOrEqualTo(32)
         }
         titleLabel.setContentHuggingPriority(.required, for: .vertical)
         titleLabel.font = UIFont.systemFont(ofSize: 28)
         titleLabel.fadeLength = 60
+
+        metadataStackView.axis = .horizontal
+        metadataStackView.alignment = .center
+        metadataStackView.distribution = .fill
+        metadataStackView.spacing = 8
+        metadataStackView.addArrangedSubview(playCountLabel)
+        metadataStackView.addArrangedSubview(publishDateLabel)
+        metadataStackView.snp.makeConstraints { make in
+            make.leading.trailing.bottom.equalToSuperview()
+            make.top.equalTo(titleLabel.snp.bottom).offset(6)
+            make.height.equalTo(26)
+        }
+        [playCountLabel, publishDateLabel].forEach {
+            $0.font = UIFont.systemFont(ofSize: 20)
+            $0.textColor = .secondaryLabel
+            $0.lineBreakMode = .byTruncatingTail
+        }
+        publishDateLabel.textAlignment = .right
         stopScroll()
     }
 
-    func update(data: any DisplayData) {
+    func update(data: any DisplayData, playCount: String? = nil, publishDate: String? = nil) {
         titleLabel.text = data.title
         imageView.kf.setImage(with: data.pic, options: [.processor(DownsamplingImageProcessor(size: CGSize(width: 360, height: 202))), .cacheOriginalImage])
+        if let playCount, !playCount.isEmpty {
+            playCountLabel.text = "▶ \(playCount)"
+        } else {
+            playCountLabel.text = nil
+        }
+        publishDateLabel.text = publishDate
+        metadataStackView.isHidden = playCount == nil && publishDate == nil
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
