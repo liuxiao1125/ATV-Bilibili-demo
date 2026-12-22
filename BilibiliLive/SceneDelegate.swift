@@ -27,11 +27,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             window.rootViewController = LoginViewController.create()
         }
         window.makeKeyAndVisible()
+
+        if let url = connectionOptions.urlContexts.first?.url {
+            openTopShelfURL(url)
+        }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        guard let url = URLContexts.first?.url,
-              url.scheme == "bilibili",
+        guard let url = URLContexts.first?.url else { return }
+        openTopShelfURL(url)
+    }
+
+    private func openTopShelfURL(_ url: URL) {
+        guard url.scheme == "bilibili",
               url.host == "video",
               let aid = Int(url.pathComponents.last ?? ""),
               aid > 0,
