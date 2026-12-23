@@ -106,9 +106,8 @@ final class UpSpaceDynamicViewController: UIViewController, UITableViewDataSourc
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "backgroundColor") ?? .black
-        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .close, target: self, action: #selector(close))
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "关闭", style: .plain, target: self, action: #selector(close))
         tableView.backgroundColor = .clear
-        tableView.separatorStyle = .none
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 230
         tableView.register(UpSpaceDynamicCell.self, forCellReuseIdentifier: "dynamic")
@@ -187,7 +186,7 @@ private final class UpSpaceDynamicCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         backgroundColor = .clear
-        contentView.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.55)
+        contentView.backgroundColor = UIColor(white: 0.16, alpha: 1.0)
         contentView.layer.cornerRadius = 16
         contentView.clipsToBounds = true
         selectionStyle = .none
