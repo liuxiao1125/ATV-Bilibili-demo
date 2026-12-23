@@ -25,7 +25,7 @@ class UpSpaceViewController: StandardVideoCollectionViewController<ApiRequest.Up
         collectionVC.showHeader = true
         collectionVC.customHeaderConfig = FeedHeaderConfig(
             viewType: UpSpaceTitleSupplementaryView.self,
-            estimatedHeight: 80
+            estimatedHeight: 150
         ) { [weak self] headerView, indexPath in
             headerView.nameLabel.text = self?.info?.name ?? "-"
             headerView.despLabel.text = self?.info?.sign ?? "-"
