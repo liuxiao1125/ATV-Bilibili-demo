@@ -45,6 +45,12 @@ class UpSpaceViewController: StandardVideoCollectionViewController<ApiRequest.Up
                 self?.sortByPlayCount = byPlayCount
                 self?.reloadData()
             }
+            headerView.onDynamicTapped = { [weak self] in
+                guard let self, let mid = self.mid else { return }
+                let dynamicVC = UpSpaceDynamicViewController(mid: mid)
+                dynamicVC.modalPresentationStyle = .fullScreen
+                self.present(UINavigationController(rootViewController: dynamicVC), animated: true)
+            }
         }
         collectionVC.pageSize = 20
     }
