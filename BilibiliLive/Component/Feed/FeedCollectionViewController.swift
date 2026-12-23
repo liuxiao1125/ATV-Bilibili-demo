@@ -35,7 +35,7 @@ extension Notification.Name {
 final class WatchProgressStore {
     static let shared = WatchProgressStore()
 
-    private let pageSize = 100
+    private let pageSize = 20
     private let maxPagesPerRefresh = 100
     private var progressByAid = [Int: CGFloat]()
     private var historyAids = Set<Int>()
@@ -308,7 +308,7 @@ class FeedCollectionViewController: UIViewController {
             let headerHeight = customHeaderConfig?.estimatedHeight ?? 44
             let headerKind = customHeaderConfig?.elementKind ?? TitleSupplementaryView.reuseIdentifier
             let titleSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0),
-                                                   heightDimension: .estimated(headerHeight))
+                                                   heightDimension: .absolute(headerHeight))
             let titleSupplementary = NSCollectionLayoutBoundarySupplementaryItem(
                 layoutSize: titleSize,
                 elementKind: headerKind,
