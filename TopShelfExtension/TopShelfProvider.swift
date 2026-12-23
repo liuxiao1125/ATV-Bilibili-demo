@@ -68,7 +68,7 @@ final class TopShelfProvider: TVTopShelfContentProvider {
 
         saveCachedRanking(videos)
         NSLog("Top Shelf refreshed ranking (%ld videos); notifying tvOS", videos.count)
-        topShelfContentDidChange()
+        TopShelfProvider.topShelfContentDidChange()
     }
 
     private func fetchRanking() async -> [RankingVideo]? {
