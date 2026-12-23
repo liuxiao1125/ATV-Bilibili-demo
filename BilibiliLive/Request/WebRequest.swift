@@ -314,14 +314,12 @@ extension WebRequest {
         }
     }
 
-    /// Fetch a larger first page for card progress matching without changing
-    /// the visible History page's existing pagination behavior.
-    static func requestWatchProgressHistory(complete: (([HistoryData]) -> Void)?) {
-        request(url: "https://api.bilibili.com/x/v2/history", parameters: ["pn": 1, "ps": 100]) {
+    /// Fetch one page of cloud watch history for feed-card progress matching.
+    /// The legacy endpoint supports page-number pagination and returns flat HistoryData.
+    static func requestWatchProgressHistory(page: Int, pageSize: Int = 100, complete: (([HistoryData]?) -> Void)?) {
+        request(url: "https://api.bilibili.com/x/v2/history", parameters: ["pn": max(page, 1), "ps": pageSize]) {
             (result: Result<[HistoryData], RequestError>) in
-            if let data = try? result.get() {
-                complete?(data)
-            }
+            complete?(try? result.get())
         }
     }
 
