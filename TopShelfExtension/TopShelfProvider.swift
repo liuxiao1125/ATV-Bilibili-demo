@@ -41,7 +41,6 @@ final class TopShelfProvider: TVTopShelfContentProvider {
 
                 let item = TVTopShelfSectionedItem(identifier: "av-\(video.aid)")
                 item.title = video.title
-                item.summary = video.owner.name
                 item.imageShape = .hdtv
                 item.displayAction = TVTopShelfAction(url: actionURL)
                 item.playAction = TVTopShelfAction(url: actionURL)
