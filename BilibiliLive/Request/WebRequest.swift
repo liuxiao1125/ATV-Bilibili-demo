@@ -314,12 +314,29 @@ extension WebRequest {
         }
     }
 
-    /// Fetch one page of cloud watch history for feed-card progress matching.
-    /// The legacy endpoint supports page-number pagination and returns flat HistoryData.
-    static func requestWatchProgressHistory(page: Int, pageSize: Int = 100, complete: (([HistoryData]?) -> Void)?) {
-        request(url: "https://api.bilibili.com/x/v2/history", parameters: ["pn": max(page, 1), "ps": pageSize]) {
-            (result: Result<[HistoryData], RequestError>) in
-            complete?(try? result.get())
+    /// Fetch one page of cloud watch history using Bilibili's cursor-based history API.
+    static func requestWatchProgressHistory(cursor: WatchProgressHistoryPage.Cursor?,
+                                            pageSize: Int = 30,
+                                            complete: ((WatchProgressHistoryPage?) -> Void)?) {
+        var parameters: Parameters = [
+            "type": "archive",
+            "ps": min(max(pageSize, 1), 30)
+        ]
+        if let cursor {
+            parameters["max"] = cursor.max
+            parameters["view_at"] = cursor.viewAt
+            parameters["business"] = cursor.business
+        }
+
+        request(url: "https://api.bilibili.com/x/web-interface/history/cursor",
+                parameters: parameters) { (result: Result<WatchProgressHistoryPage, RequestError>) in
+            switch result {
+            case .success(let page):
+                complete?(page)
+            case .failure(let error):
+                Logger.warn("Watch progress history request failed: \(error)")
+                complete?(nil)
+            }
         }
     }
 
@@ -700,6 +717,35 @@ extension WebRequest {
 
 extension WebRequest.UpSpaceInfo : AvatarProviding {
     var avatar: URL? { face }
+}
+
+/// Minimal response model for Bilibili's cursor-based cloud history endpoint.
+struct WatchProgressHistoryPage: Codable {
+    struct Cursor: Codable, Equatable {
+        let max: Int
+        let viewAt: Int
+        let business: String
+
+        enum CodingKeys: String, CodingKey {
+            case max
+            case viewAt = "view_at"
+            case business
+        }
+    }
+
+    struct Item: Codable {
+        struct History: Codable {
+            let oid: Int
+            let business: String
+        }
+
+        let history: History
+        let progress: Int
+        let duration: Int
+    }
+
+    let cursor: Cursor
+    let list: [Item]
 }
 
 struct HistoryData: DisplayData, Codable {
