@@ -31,11 +31,15 @@ private struct UpSpaceDynamicItem {
         let opus = major["opus"]
         let article = major["article"]
         let live = major["live_rcmd"]
+        let pgc = major["pgc"]
+        let common = major["common"]
         let archiveTitle = archive["title"].string
         let articleTitle = article["title"].string
         let opusTitle = opus["title"].string
         let liveTitle = live["content"].string
-        title = archiveTitle ?? articleTitle ?? opusTitle ?? liveTitle
+        let pgcTitle = pgc["title"].string
+        let commonTitle = common["title"].string
+        title = archiveTitle ?? articleTitle ?? opusTitle ?? pgcTitle ?? commonTitle ?? liveTitle
 
         var urls = [URL]()
         for item in major["draw"]["items"].arrayValue {
@@ -46,7 +50,18 @@ private struct UpSpaceDynamicItem {
         if urls.isEmpty, let cover = archive["cover"].string, let url = URL(string: cover) {
             urls.append(url)
         }
+        if urls.isEmpty {
+            for item in opus["pics"].arrayValue {
+                if let value = item["url"].string, let url = URL(string: value) { urls.append(url) }
+            }
+        }
         if urls.isEmpty, let cover = article["covers"].arrayValue.first?.string, let url = URL(string: cover) {
+            urls.append(url)
+        }
+        if urls.isEmpty, let cover = pgc["cover"].string, let url = URL(string: cover) {
+            urls.append(url)
+        }
+        if urls.isEmpty, let cover = common["cover"].string, let url = URL(string: cover) {
             urls.append(url)
         }
         images = urls
@@ -211,7 +226,7 @@ private final class UpSpaceDynamicCell: UITableViewCell {
         imagesStack.snp.makeConstraints {
             $0.top.equalTo(titleLabel.snp.bottom).offset(12)
             $0.leading.trailing.equalToSuperview().inset(22)
-            $0.height.lessThanOrEqualTo(190)
+            $0.height.equalTo(180)
             $0.bottom.equalToSuperview().inset(22)
         }
     }
