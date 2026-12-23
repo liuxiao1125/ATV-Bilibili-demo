@@ -72,7 +72,7 @@ private enum TopShelfRefreshController {
 
         // This asks tvOS to reload the extension; the extension owns network access
         // and its persistent last-known-good cache.
-        TVTopShelfContentProvider.reloadTopShelfContent()
+        TVTopShelfContentProvider.topShelfContentDidChange()
         defaults.set(now, forKey: lastReloadKey)
     }
 }
