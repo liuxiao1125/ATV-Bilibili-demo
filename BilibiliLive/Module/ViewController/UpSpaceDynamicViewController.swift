@@ -75,7 +75,7 @@ final class UpSpaceDynamicViewController: UIViewController, UITableViewDataSourc
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let statusLabel = UILabel()
     private var items = [UpSpaceDynamicItem]()
-    private var page = 1
+    private var offset = ""
     private var isLoading = false
     private var hasMore = true
 
@@ -120,13 +120,14 @@ final class UpSpaceDynamicViewController: UIViewController, UITableViewDataSourc
             do {
                 let response = try await WebRequest.requestJSON(
                     url: "https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space",
-                    parameters: ["host_mid": mid, "page": page]
+                    parameters: ["host_mid": mid, "offset": offset]
                 )
                 let list = response["items"].arrayValue.map { UpSpaceDynamicItem(json: $0) }
                 await MainActor.run {
                     self.items.append(contentsOf: list)
-                    self.hasMore = !list.isEmpty && response["has_more"].boolValue
-                    self.page += 1
+                    let nextOffset = response["offset"].stringValue
+                    self.hasMore = !list.isEmpty && response["has_more"].boolValue && nextOffset != self.offset
+                    self.offset = nextOffset
                     self.isLoading = false
                     self.statusLabel.isHidden = !self.items.isEmpty
                     self.statusLabel.text = self.items.isEmpty ? "暂无动态或接口暂不可用" : ""
