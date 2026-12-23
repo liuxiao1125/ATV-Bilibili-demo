@@ -71,7 +71,7 @@ final class WatchProgressStore {
         isRefreshing = true
         refreshStartedAt = now
         targetAids = validAids
-        fetchHistoryPage(1)
+        fetchHistoryPage(nil)
     }
 
     private func fetchHistoryPage(_ cursor: WatchProgressHistoryPage.Cursor? = nil, pagesFetched: Int = 0) {
