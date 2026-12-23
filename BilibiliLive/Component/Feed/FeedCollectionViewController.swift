@@ -30,12 +30,17 @@ extension Notification.Name {
     static let watchProgressDidUpdate = Notification.Name("WatchProgressDidUpdate")
 }
 
-/// Shared cache of Bilibili cloud watch history. Cards only read this cache;
-/// history is fetched once and reused by every feed/card implementation.
+/// Shared cache of Bilibili cloud watch history. Feed cards request the AIDs
+/// currently displayed; history pages are fetched until those AIDs are found.
 final class WatchProgressStore {
     static let shared = WatchProgressStore()
 
+    private let pageSize = 100
+    private let maxPagesPerRefresh = 100
     private var progressByAid = [Int: CGFloat]()
+    private var historyAids = Set<Int>()
+    private var checkedAids = Set<Int>()
+    private var targetAids = Set<Int>()
     private var lastRefreshAt = Date.distantPast
     private var refreshStartedAt = Date.distantPast
     private var isRefreshing = false
@@ -47,22 +52,39 @@ final class WatchProgressStore {
         return progressByAid[aid]
     }
 
-    func refreshIfNeeded(force: Bool = false) {
+    func refreshIfNeeded(force: Bool = false, requiredAids: Set<Int> = []) {
+        let validAids = Set(requiredAids.filter { $0 > 0 })
+        let hasUnresolvedTargets = !validAids.isSubset(of: checkedAids)
         let now = Date()
+
         if isRefreshing {
-            // Recover from a failed request callback so a later screen can retry.
-            guard now.timeIntervalSince(refreshStartedAt) > 30 else { return }
-            isRefreshing = false
+            if now.timeIntervalSince(refreshStartedAt) > 30 {
+                isRefreshing = false
+            } else {
+                targetAids.formUnion(validAids)
+                return
+            }
         }
-        guard force || now.timeIntervalSince(lastRefreshAt) >= 120 else { return }
+
+        guard force || hasUnresolvedTargets || now.timeIntervalSince(lastRefreshAt) >= 120 else { return }
 
         isRefreshing = true
         refreshStartedAt = now
-        WebRequest.requestWatchProgressHistory { [weak self] history in
+        targetAids = validAids
+        fetchHistoryPage(1)
+    }
+
+    private func fetchHistoryPage(_ page: Int) {
+        WebRequest.requestWatchProgressHistory(page: page, pageSize: pageSize) { [weak self] history in
             DispatchQueue.main.async {
-                guard let self else { return }
-                var updated = [Int: CGFloat]()
-                for item in history where item.aid > 0 && updated[item.aid] == nil {
+                guard let self, self.isRefreshing else { return }
+                guard let history else {
+                    self.finishRefresh()
+                    return
+                }
+
+                for item in history where item.aid > 0 {
+                    guard self.historyAids.insert(item.aid).inserted else { continue }
                     let fraction: CGFloat
                     if item.progress < 0 {
                         fraction = 1
@@ -71,16 +93,25 @@ final class WatchProgressStore {
                     } else {
                         continue
                     }
-                    if fraction > 0 {
-                        updated[item.aid] = fraction
-                    }
+                    self.progressByAid[item.aid] = fraction
                 }
-                self.progressByAid = updated
-                self.lastRefreshAt = Date()
-                self.isRefreshing = false
-                NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
+
+                let allTargetsFound = self.targetAids.isSubset(of: self.historyAids)
+                let hasMore = history.count == self.pageSize && page < self.maxPagesPerRefresh
+                if !allTargetsFound && hasMore {
+                    self.fetchHistoryPage(page + 1)
+                } else {
+                    self.finishRefresh()
+                }
             }
         }
+    }
+
+    private func finishRefresh() {
+        checkedAids.formUnion(targetAids)
+        lastRefreshAt = Date()
+        isRefreshing = false
+        NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
     }
 }
 
@@ -165,6 +196,7 @@ class FeedCollectionViewController: UIViewController {
         set {
             _displayData = newValue.map { AnyDispplayData(data: $0) }.uniqued()
             finished = false
+            refreshWatchProgressForCurrentItems()
         }
         get {
             _displayData.map { $0.data }
@@ -198,6 +230,7 @@ class FeedCollectionViewController: UIViewController {
     func appendData(displayData: [any DisplayData]) {
         isLoading = false
         _displayData.append(contentsOf: displayData.map { AnyDispplayData(data: $0) }.filter({ !_displayData.contains($0) }))
+        refreshWatchProgressForCurrentItems()
         if displayData.count < pageSize - 5 || displayData.count == 0 {
             finished = true
             return
@@ -222,10 +255,15 @@ class FeedCollectionViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        WatchProgressStore.shared.refreshIfNeeded(force: true)
+        refreshWatchProgressForCurrentItems(force: true)
     }
 
     // MARK: - Private
+
+    private func refreshWatchProgressForCurrentItems(force: Bool = false) {
+        let aids = Set(_displayData.compactMap { $0.data.watchProgressAid })
+        WatchProgressStore.shared.refreshIfNeeded(force: force, requiredAids: aids)
+    }
 
     private func makeCollectionViewLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout {
