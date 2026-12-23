@@ -62,6 +62,8 @@ private struct UpSpaceDynamicItem {
         case "DYNAMIC_TYPE_WORD": return "文字动态"
         case "DYNAMIC_TYPE_FORWARD": return "转发动态"
         case "DYNAMIC_TYPE_LIVE_RCMD": return "直播动态"
+        case "DYNAMIC_TYPE_PGC": return "番剧动态"
+        case "DYNAMIC_TYPE_UGC_SEASON": return "合集视频"
         case "DYNAMIC_TYPE_NONE": return "动态"
         default: return "动态"
         }
@@ -89,6 +91,7 @@ final class UpSpaceDynamicViewController: UIViewController, UITableViewDataSourc
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "backgroundColor") ?? .black
+        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .close, target: self, action: #selector(close))
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
         tableView.rowHeight = UITableView.automaticDimension
@@ -104,6 +107,10 @@ final class UpSpaceDynamicViewController: UIViewController, UITableViewDataSourc
         statusLabel.textColor = .secondaryLabel
         statusLabel.text = "正在加载作者动态…"
         loadPage()
+    }
+
+    @objc private func close() {
+        dismiss(animated: true)
     }
 
     private func loadPage() {
