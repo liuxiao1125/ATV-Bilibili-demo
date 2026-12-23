@@ -36,11 +36,14 @@ final class WatchProgressStore {
     static let shared = WatchProgressStore()
 
     private let pageSize = 30
-    private let maxPagesPerRefresh = 100
+    // Keep each request burst short so the first results reach visible cells quickly.
+    private let maxPagesPerBatch = 8
     private var progressByAid = [Int: CGFloat]()
     private var historyAids = Set<Int>()
     private var checkedAids = Set<Int>()
     private var targetAids = Set<Int>()
+    private var nextCursor: WatchProgressHistoryPage.Cursor?
+    private var cursorExhausted = false
     private var lastRefreshAt = Date.distantPast
     private var refreshStartedAt = Date.distantPast
     private var isRefreshing = false
@@ -54,32 +57,50 @@ final class WatchProgressStore {
 
     func refreshIfNeeded(force: Bool = false, requiredAids: Set<Int> = []) {
         let validAids = Set(requiredAids.filter { $0 > 0 })
-        let hasUnresolvedTargets = !validAids.isSubset(of: checkedAids)
-        let now = Date()
+        guard !validAids.isEmpty else { return }
 
+        let now = Date()
         if isRefreshing {
+            // New feed pages may arrive while history is being scanned.
+            targetAids.formUnion(validAids)
             if now.timeIntervalSince(refreshStartedAt) > 30 {
+                // A timed-out request must not permanently block later refreshes.
                 isRefreshing = false
             } else {
-                targetAids.formUnion(validAids)
                 return
             }
         }
 
-        guard force || hasUnresolvedTargets || now.timeIntervalSince(lastRefreshAt) >= 120 else { return }
+        let isStale = now.timeIntervalSince(lastRefreshAt) >= 120
+        if force || isStale {
+            // Keep cached progress on screen while refreshing the history cursor.
+            nextCursor = nil
+            cursorExhausted = false
+            historyAids.removeAll()
+            checkedAids.removeAll()
+        }
 
+        guard force || isStale || !validAids.isSubset(of: checkedAids) else { return }
+
+        if cursorExhausted {
+            // The complete history has been scanned; absent AIDs have no history entry.
+            checkedAids.formUnion(validAids)
+            return
+        }
+
+        targetAids = validAids
         isRefreshing = true
         refreshStartedAt = now
-        targetAids = validAids
-        fetchHistoryPage(nil)
+        fetchHistoryPage(nextCursor)
     }
 
-    private func fetchHistoryPage(_ cursor: WatchProgressHistoryPage.Cursor? = nil, pagesFetched: Int = 0) {
+    private func fetchHistoryPage(_ cursor: WatchProgressHistoryPage.Cursor?, pagesFetched: Int = 0) {
         WebRequest.requestWatchProgressHistory(cursor: cursor, pageSize: pageSize) { [weak self] page in
             DispatchQueue.main.async {
                 guard let self, self.isRefreshing else { return }
                 guard let page else {
-                    self.finishRefresh()
+                    // Do not mark unresolved AIDs as checked on a network/decode failure.
+                    self.finishRefresh(markTargetsChecked: false)
                     return
                 }
 
@@ -98,25 +119,41 @@ final class WatchProgressStore {
                     self.progressByAid[aid] = fraction
                 }
 
-                let allTargetsFound = self.targetAids.isSubset(of: self.historyAids)
-                let nextCursor = page.cursor
-                let cursorAdvanced = cursor == nil || nextCursor != cursor
-                let hasMore = nextCursor.max > 0
-                    && nextCursor.viewAt > 0
-                    && cursorAdvanced
-                    && pagesFetched + 1 < self.maxPagesPerRefresh
+                // Publish every page immediately instead of waiting for all target AIDs.
+                // This lets the first visible cards render while older history is fetched.
+                NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
 
-                if !allTargetsFound && hasMore {
-                    self.fetchHistoryPage(nextCursor, pagesFetched: pagesFetched + 1)
+                let allTargetsFound = self.targetAids.isSubset(of: self.historyAids)
+                let next = page.cursor
+                let cursorAdvanced = cursor == nil || next != cursor
+                let hasMore = next.max > 0 && next.viewAt > 0 && cursorAdvanced
+
+                if allTargetsFound {
+                    self.nextCursor = next
+                    self.finishRefresh(markTargetsChecked: true)
+                } else if hasMore && pagesFetched + 1 < self.maxPagesPerBatch {
+                    self.nextCursor = next
+                    self.fetchHistoryPage(next, pagesFetched: pagesFetched + 1)
+                } else if hasMore {
+                    // Yield to the main queue between batches; continue from the saved cursor.
+                    self.nextCursor = next
+                    self.finishRefresh(markTargetsChecked: false)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        self.refreshIfNeeded(requiredAids: self.targetAids)
+                    }
                 } else {
-                    self.finishRefresh()
+                    self.nextCursor = next
+                    self.cursorExhausted = true
+                    self.finishRefresh(markTargetsChecked: true)
                 }
             }
         }
     }
 
-    private func finishRefresh() {
-        checkedAids.formUnion(targetAids)
+    private func finishRefresh(markTargetsChecked: Bool) {
+        if markTargetsChecked {
+            checkedAids.formUnion(targetAids)
+        }
         lastRefreshAt = Date()
         isRefreshing = false
         NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
