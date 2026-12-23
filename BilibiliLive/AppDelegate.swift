@@ -8,6 +8,7 @@
 import AVFoundation
 import CocoaLumberjackSwift
 import Kingfisher
+import TVServices
 import UIKit
 
 @main
@@ -35,6 +36,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        TopShelfRefreshController.reloadIfNeeded()
     }
 
     func showLogin() {
@@ -55,5 +57,22 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     private var sceneDelegate: SceneDelegate? {
         UIApplication.shared.connectedScenes.compactMap { $0.delegate as? SceneDelegate }.first
+    }
+}
+
+private enum TopShelfRefreshController {
+    private static let minimumInterval: TimeInterval = 15 * 60
+    private static let lastReloadKey = "TopShelf.lastSystemReload"
+
+    static func reloadIfNeeded() {
+        let defaults = UserDefaults.standard
+        let now = Date().timeIntervalSince1970
+        let lastReload = defaults.double(forKey: lastReloadKey)
+        guard now - lastReload >= minimumInterval else { return }
+
+        // This asks tvOS to reload the extension; the extension owns network access
+        // and its persistent last-known-good cache.
+        TVTopShelfContentProvider.reloadTopShelfContent()
+        defaults.set(now, forKey: lastReloadKey)
     }
 }

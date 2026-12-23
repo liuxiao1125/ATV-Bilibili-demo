@@ -24,9 +24,20 @@ private struct CachedRanking: Codable {
 
 final class TopShelfProvider: TVTopShelfContentProvider {
     private let rankingURL = URL(string: "https://api.bilibili.com/x/web-interface/ranking/v2?rid=0&type=all")!
+    private let refreshInterval: TimeInterval = 15 * 60
 
     override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
-        let cachedVideos = loadCachedRanking()?.videos
+        let cachedRanking = loadCachedRanking()
+
+        // Keep the extension self-contained: a recent successful snapshot is enough.
+        // The extension only contacts Bilibili when its own cache is stale or missing.
+        if let cachedRanking,
+           Date().timeIntervalSince(cachedRanking.savedAt) < refreshInterval,
+           let content = makeContent(from: cachedRanking.videos)
+        {
+            NSLog("Top Shelf using fresh saved ranking (%ld videos)", cachedRanking.videos.count)
+            return content
+        }
 
         do {
             let configuration = URLSessionConfiguration.ephemeral
@@ -44,17 +55,17 @@ final class TopShelfProvider: TVTopShelfContentProvider {
             let (data, response) = try await session.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
                 NSLog("Top Shelf ranking failed: response is not HTTP")
-                return cachedVideos.flatMap { makeContent(from: $0) }
+                return cachedRanking.flatMap { makeContent(from: $0.videos) }
             }
             guard (200 ... 299).contains(httpResponse.statusCode) else {
                 NSLog("Top Shelf ranking failed: HTTP %ld", httpResponse.statusCode)
-                return cachedVideos.flatMap { makeContent(from: $0) }
+                return cachedRanking.flatMap { makeContent(from: $0.videos) }
             }
 
             let ranking = try JSONDecoder().decode(RankingResponse.self, from: data)
             guard ranking.code == 0 else {
                 NSLog("Top Shelf ranking API failed: code=%ld message=%@", ranking.code, ranking.message ?? "unknown")
-                return cachedVideos.flatMap { makeContent(from: $0) }
+                return cachedRanking.flatMap { makeContent(from: $0.videos) }
             }
 
             let videos = Array((ranking.data?.list ?? [])
@@ -67,7 +78,7 @@ final class TopShelfProvider: TVTopShelfContentProvider {
 
             guard !videos.isEmpty else {
                 NSLog("Top Shelf ranking returned no usable videos")
-                return cachedVideos.flatMap { makeContent(from: $0) }
+                return cachedRanking.flatMap { makeContent(from: $0.videos) }
             }
 
             saveCachedRanking(videos)
@@ -75,7 +86,7 @@ final class TopShelfProvider: TVTopShelfContentProvider {
             return makeContent(from: videos)
         } catch {
             NSLog("Top Shelf ranking request/decode failed: %@", error.localizedDescription)
-            return cachedVideos.flatMap { makeContent(from: $0) }
+            return cachedRanking.flatMap { makeContent(from: $0.videos) }
         }
     }
 
@@ -111,7 +122,7 @@ final class TopShelfProvider: TVTopShelfContentProvider {
         else {
             return nil
         }
-        NSLog("Top Shelf using saved ranking (%ld videos, saved %@)", cached.videos.count, cached.savedAt.description)
+        NSLog("Top Shelf found saved ranking (%ld videos, saved %@)", cached.videos.count, cached.savedAt.description)
         return cached
     }
 
