@@ -97,7 +97,7 @@ final class WatchProgressStore {
                 }
 
                 let allTargetsFound = self.targetAids.isSubset(of: self.historyAids)
-                let hasMore = history.count == self.pageSize && page < self.maxPagesPerRefresh
+                let hasMore = history.count >= self.pageSize && page < self.maxPagesPerRefresh
                 if !allTargetsFound && hasMore {
                     self.fetchHistoryPage(page + 1)
                 } else {
