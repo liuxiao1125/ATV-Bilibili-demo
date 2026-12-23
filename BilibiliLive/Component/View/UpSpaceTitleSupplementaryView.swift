@@ -38,18 +38,17 @@ class UpSpaceTitleSupplementaryView: UICollectionReusableView {
 
         imageView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(30)
-            make.top.equalToSuperview()
-            make.bottom.equalToSuperview().offset(-30)
-            make.width.equalTo(imageView.snp.height)
-            make.width.equalTo(110)
+            make.centerY.equalToSuperview()
+            make.size.equalTo(100)
         }
         nameLabel.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(5)
+            make.top.equalToSuperview().offset(24)
             make.leading.equalTo(imageView.snp.trailing).offset(20)
+            make.trailing.lessThanOrEqualTo(dynamicButton.snp.leading).offset(-24)
         }
         despLabel.snp.makeConstraints { make in
             make.leading.equalTo(nameLabel.snp.leading)
-            make.top.equalTo(nameLabel.snp.bottom).offset(20)
+            make.top.equalTo(nameLabel.snp.bottom).offset(10)
             make.trailing.lessThanOrEqualTo(dynamicButton.snp.leading).offset(-24)
         }
         blockButton.snp.makeConstraints { make in
