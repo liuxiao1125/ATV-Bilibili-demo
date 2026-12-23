@@ -197,7 +197,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				F9B5734F260F5F7600771ED5 /* BilibiliLive */,
+				F9B5734F260F5F7400771ED5 /* BilibiliLive */,
 				A10000000000000000000004 /* TopShelfExtension */,
 			);
 		};
