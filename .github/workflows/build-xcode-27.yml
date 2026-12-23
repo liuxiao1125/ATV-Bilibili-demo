@@ -53,17 +53,33 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             archive 2>&1 | tee build.log
 
-      - name: Package unsigned IPA
+      - name: Validate Top Shelf project and archive
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
+          PROJECT_FILE="BilibiliLive.xcodeproj/project.pbxproj"
+          # The target dependency's proxy object ID must resolve to the PBXContainerItemProxy.
+          grep -Fq 'A10000000000000000000003 /* PBXContainerItemProxy */' "$PROJECT_FILE"
+          ! grep -Fq 'undefined /* PBXContainerItemProxy */' "$PROJECT_FILE"
+          grep -Fq 'targetProxy = A10000000000000000000003 /* PBXContainerItemProxy */' "$PROJECT_FILE"
+
           APP_PATH="build/BilibiliLive.xcarchive/Products/Applications/BilibiliLive.app"
           test -d "$APP_PATH"
+          APP_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
+          test "$APP_BUNDLE_ID" = "com.etan.tv.BilibiliLive" || { echo "Unexpected app bundle ID: $APP_BUNDLE_ID"; exit 1; }
+
           EXTENSION_PATH="$APP_PATH/PlugIns/TopShelfExtension.appex"
           test -d "$EXTENSION_PATH" || { echo "Top Shelf extension is missing from the archived app"; exit 1; }
           test -f "$EXTENSION_PATH/Info.plist"
+          EXTENSION_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXTENSION_PATH/Info.plist")
+          test "$EXTENSION_BUNDLE_ID" = "com.etan.tv.BilibiliLive.TopShelf" || { echo "Unexpected extension bundle ID: $EXTENSION_BUNDLE_ID"; exit 1; }
+          EXTENSION_EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXTENSION_PATH/Info.plist")
+          test "$EXTENSION_EXECUTABLE" = "TopShelfExtension" || { echo "Unexpected extension executable: $EXTENSION_EXECUTABLE"; exit 1; }
           EXTENSION_POINT=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXTENSION_PATH/Info.plist")
           test "$EXTENSION_POINT" = "com.apple.tv-top-shelf" || { echo "Unexpected extension point: $EXTENSION_POINT"; exit 1; }
-          test -x "$EXTENSION_PATH/TopShelfExtension"
+          PRINCIPAL_CLASS=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPrincipalClass' "$EXTENSION_PATH/Info.plist")
+          test "$PRINCIPAL_CLASS" = "TopShelfExtension.TopShelfProvider" || { echo "Unexpected extension principal class: $PRINCIPAL_CLASS"; exit 1; }
+          test -x "$EXTENSION_PATH/$EXTENSION_EXECUTABLE"
           mkdir -p package/Payload
           cp -R "$APP_PATH" package/Payload/
           cd package
