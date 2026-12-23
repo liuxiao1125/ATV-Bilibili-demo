@@ -3,64 +3,152 @@ import TVServices
 
 private struct RankingResponse: Decodable {
     let code: Int
+    let message: String?
     let data: RankingData?
 }
 
 private struct RankingData: Decodable {
-    let list: [RankingVideo]
+    let list: [RankingVideo]?
 }
 
-private struct RankingVideo: Decodable {
-    struct Owner: Decodable {
-        let name: String
-    }
-
+private struct RankingVideo: Codable {
     let aid: Int
     let title: String
     let pic: String
-    let owner: Owner
+}
+
+private struct CachedRanking: Codable {
+    let savedAt: Date
+    let videos: [RankingVideo]
 }
 
 final class TopShelfProvider: TVTopShelfContentProvider {
     private let rankingURL = URL(string: "https://api.bilibili.com/x/web-interface/ranking/v2?rid=0&type=all")!
 
     override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
+        let cachedVideos = loadCachedRanking()?.videos
+
         do {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = 6
+            configuration.timeoutIntervalForResource = 8
+            let session = URLSession(configuration: configuration)
+            defer { session.finishTasksAndInvalidate() }
+
             var request = URLRequest(url: rankingURL)
-            request.timeoutInterval = 8
+            request.timeoutInterval = 6
+            request.cachePolicy = .reloadIgnoringLocalCacheData
             request.setValue("https://www.bilibili.com", forHTTPHeaderField: "Referer")
             request.setValue("Mozilla/5.0 (AppleTV; CPU OS 16_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let response = try JSONDecoder().decode(RankingResponse.self, from: data)
-            guard response.code == 0, let videos = response.data?.list else { return nil }
 
-            let items = videos.prefix(8).compactMap { video -> TVTopShelfSectionedItem? in
-                guard let imageURL = Self.normalizedImageURL(video.pic),
-                      let actionURL = URL(string: "bilibili://video/\(video.aid)")
-                else { return nil }
-
-                let item = TVTopShelfSectionedItem(identifier: "av-\(video.aid)")
-                item.title = video.title
-                item.imageShape = .hdtv
-                item.displayAction = TVTopShelfAction(url: actionURL)
-                item.playAction = TVTopShelfAction(url: actionURL)
-                item.setImageURL(imageURL, for: .screenScale1x)
-                item.setImageURL(imageURL, for: .screenScale2x)
-                return item
+            let (data, response) = try await session.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                NSLog("Top Shelf ranking failed: response is not HTTP")
+                return cachedVideos.flatMap { makeContent(from: $0) }
+            }
+            guard (200 ... 299).contains(httpResponse.statusCode) else {
+                NSLog("Top Shelf ranking failed: HTTP %ld", httpResponse.statusCode)
+                return cachedVideos.flatMap { makeContent(from: $0) }
             }
 
-            guard !items.isEmpty else { return nil }
-            let collection = TVTopShelfItemCollection(items: items)
-            collection.title = "热门推荐"
-            return TVTopShelfSectionedContent(sections: [collection])
+            let ranking = try JSONDecoder().decode(RankingResponse.self, from: data)
+            guard ranking.code == 0 else {
+                NSLog("Top Shelf ranking API failed: code=%ld message=%@", ranking.code, ranking.message ?? "unknown")
+                return cachedVideos.flatMap { makeContent(from: $0) }
+            }
+
+            let videos = Array((ranking.data?.list ?? [])
+                .filter {
+                    $0.aid > 0 &&
+                        !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                        Self.normalizedImageURL($0.pic) != nil
+                }
+                .prefix(8))
+
+            guard !videos.isEmpty else {
+                NSLog("Top Shelf ranking returned no usable videos")
+                return cachedVideos.flatMap { makeContent(from: $0) }
+            }
+
+            saveCachedRanking(videos)
+            NSLog("Top Shelf loaded %ld hot videos", videos.count)
+            return makeContent(from: videos)
         } catch {
-            NSLog("Top Shelf recommendation load failed: %@", error.localizedDescription)
-            return nil
+            NSLog("Top Shelf ranking request/decode failed: %@", error.localizedDescription)
+            return cachedVideos.flatMap { makeContent(from: $0) }
         }
     }
 
+    private func makeContent(from videos: [RankingVideo]) -> (any TVTopShelfContent)? {
+        let items = videos.compactMap { video -> TVTopShelfSectionedItem? in
+            guard let imageURL = Self.normalizedImageURL(video.pic),
+                  let actionURL = URL(string: "bilibili://video/\(video.aid)")
+            else {
+                return nil
+            }
+
+            let item = TVTopShelfSectionedItem(identifier: "av-\(video.aid)")
+            item.title = video.title
+            item.imageShape = .hdtv
+            item.displayAction = TVTopShelfAction(url: actionURL)
+            item.playAction = TVTopShelfAction(url: actionURL)
+            item.setImageURL(imageURL, for: .screenScale1x)
+            item.setImageURL(imageURL, for: .screenScale2x)
+            return item
+        }
+
+        guard !items.isEmpty else { return nil }
+        let collection = TVTopShelfItemCollection(items: items)
+        collection.title = "热门推荐"
+        return TVTopShelfSectionedContent(sections: [collection])
+    }
+
+    private func loadCachedRanking() -> CachedRanking? {
+        guard let url = cacheFileURL(),
+              let data = try? Data(contentsOf: url),
+              let cached = try? JSONDecoder().decode(CachedRanking.self, from: data),
+              !cached.videos.isEmpty
+        else {
+            return nil
+        }
+        NSLog("Top Shelf using saved ranking (%ld videos, saved %@)", cached.videos.count, cached.savedAt.description)
+        return cached
+    }
+
+    private func saveCachedRanking(_ videos: [RankingVideo]) {
+        guard let url = cacheFileURL() else { return }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            let cached = CachedRanking(savedAt: Date(), videos: videos)
+            let data = try JSONEncoder().encode(cached)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            NSLog("Top Shelf cache write failed: %@", error.localizedDescription)
+        }
+    }
+
+    private func cacheFileURL() -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?
+            .appendingPathComponent("TopShelf", isDirectory: true)
+            .appendingPathComponent("ranking.json")
+    }
+
     private static func normalizedImageURL(_ value: String) -> URL? {
-        let normalized = value.hasPrefix("//") ? "https:\(value)" : value
-        return URL(string: normalized)
+        let normalized: String
+        if value.hasPrefix("//") {
+            normalized = "https:\(value)"
+        } else if value.lowercased().hasPrefix("http://") {
+            normalized = "https://" + value.dropFirst("http://".count)
+        } else {
+            normalized = value
+        }
+        guard let url = URL(string: normalized), url.scheme == "https" else {
+            return nil
+        }
+        return url
     }
 }
