@@ -35,7 +35,7 @@ extension Notification.Name {
 final class WatchProgressStore {
     static let shared = WatchProgressStore()
 
-    private let pageSize = 20
+    private let pageSize = 30
     private let maxPagesPerRefresh = 100
     private var progressByAid = [Int: CGFloat]()
     private var historyAids = Set<Int>()
@@ -74,17 +74,19 @@ final class WatchProgressStore {
         fetchHistoryPage(1)
     }
 
-    private func fetchHistoryPage(_ page: Int) {
-        WebRequest.requestWatchProgressHistory(page: page, pageSize: pageSize) { [weak self] history in
+    private func fetchHistoryPage(_ cursor: WatchProgressHistoryPage.Cursor? = nil, pagesFetched: Int = 0) {
+        WebRequest.requestWatchProgressHistory(cursor: cursor, pageSize: pageSize) { [weak self] page in
             DispatchQueue.main.async {
                 guard let self, self.isRefreshing else { return }
-                guard let history else {
+                guard let page else {
                     self.finishRefresh()
                     return
                 }
 
-                for item in history where item.aid > 0 {
-                    guard self.historyAids.insert(item.aid).inserted else { continue }
+                for item in page.list where item.history.business == "archive" && item.history.oid > 0 {
+                    let aid = item.history.oid
+                    self.historyAids.insert(aid)
+
                     let fraction: CGFloat
                     if item.progress < 0 {
                         fraction = 1
@@ -93,13 +95,19 @@ final class WatchProgressStore {
                     } else {
                         continue
                     }
-                    self.progressByAid[item.aid] = fraction
+                    self.progressByAid[aid] = fraction
                 }
 
                 let allTargetsFound = self.targetAids.isSubset(of: self.historyAids)
-                let hasMore = history.count >= self.pageSize && page < self.maxPagesPerRefresh
+                let nextCursor = page.cursor
+                let cursorAdvanced = cursor == nil || nextCursor != cursor
+                let hasMore = nextCursor.max > 0
+                    && nextCursor.viewAt > 0
+                    && cursorAdvanced
+                    && pagesFetched + 1 < self.maxPagesPerRefresh
+
                 if !allTargetsFound && hasMore {
-                    self.fetchHistoryPage(page + 1)
+                    self.fetchHistoryPage(nextCursor, pagesFetched: pagesFetched + 1)
                 } else {
                     self.finishRefresh()
                 }
