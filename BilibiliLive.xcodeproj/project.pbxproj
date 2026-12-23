@@ -27,7 +27,7 @@
 
 /* Begin PBXCopyFilesBuildPhase section */
 		A1000000000000000000000D /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (A10000000000000000000001 /* TopShelfExtension.appex in Embed App Extensions */,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
-		undefined /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = F9B57348260F5F7600771ED5 /* Project object */; proxyType = 1; remoteGlobalIDString = A10000000000000000000004; remoteInfo = TopShelfExtension; };
+		A10000000000000000000003 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = F9B57348260F5F7600771ED5 /* Project object */; proxyType = 1; remoteGlobalIDString = A10000000000000000000004; remoteInfo = TopShelfExtension; };
 		A10000000000000000000002 /* TopShelfExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TopShelfExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		499C75F7293096EC003160FB /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
