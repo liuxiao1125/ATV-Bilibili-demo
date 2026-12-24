@@ -16,12 +16,148 @@ protocol DisplayData: Hashable, AvatarProviding {
     var avatar: URL? { get }
     var date: String? { get }
     var overlay: DisplayOverlay? { get }
+    var watchProgressAid: Int? { get }
 }
 
 extension DisplayData {
     var avatar: URL? { return nil }
     var date: String? { return nil }
     var overlay: DisplayOverlay? { return nil }
+    var watchProgressAid: Int? { return nil }
+}
+
+extension Notification.Name {
+    static let watchProgressDidUpdate = Notification.Name("WatchProgressDidUpdate")
+}
+
+/// Shared cache of Bilibili cloud watch history. Feed cards request the AIDs
+/// currently displayed; history pages are fetched until those AIDs are found.
+final class WatchProgressStore {
+    static let shared = WatchProgressStore()
+
+    private let pageSize = 30
+    // Keep each request burst short so the first results reach visible cells quickly.
+    private let maxPagesPerBatch = 8
+    private var progressByAid = [Int: CGFloat]()
+    private var historyAids = Set<Int>()
+    private var checkedAids = Set<Int>()
+    private var targetAids = Set<Int>()
+    private var nextCursor: WatchProgressHistoryPage.Cursor?
+    private var cursorExhausted = false
+    private var lastRefreshAt = Date.distantPast
+    private var refreshStartedAt = Date.distantPast
+    private var isRefreshing = false
+
+    private init() {}
+
+    func progress(for aid: Int?) -> CGFloat? {
+        guard let aid, aid > 0 else { return nil }
+        return progressByAid[aid]
+    }
+
+    func refreshIfNeeded(force: Bool = false, requiredAids: Set<Int> = []) {
+        let validAids = Set(requiredAids.filter { $0 > 0 })
+        guard !validAids.isEmpty else { return }
+
+        let now = Date()
+        if isRefreshing {
+            // New feed pages may arrive while history is being scanned.
+            targetAids.formUnion(validAids)
+            if now.timeIntervalSince(refreshStartedAt) > 30 {
+                // A timed-out request must not permanently block later refreshes.
+                isRefreshing = false
+            } else {
+                return
+            }
+        }
+
+        let isStale = now.timeIntervalSince(lastRefreshAt) >= 120
+        if force || isStale {
+            // Keep cached progress on screen while refreshing the history cursor.
+            nextCursor = nil
+            cursorExhausted = false
+            historyAids.removeAll()
+            checkedAids.removeAll()
+        }
+
+        guard force || isStale || !validAids.isSubset(of: checkedAids) else { return }
+
+        if cursorExhausted {
+            // The complete history has been scanned; absent AIDs have no history entry.
+            checkedAids.formUnion(validAids)
+            return
+        }
+
+        targetAids = validAids
+        isRefreshing = true
+        refreshStartedAt = now
+        fetchHistoryPage(nextCursor)
+    }
+
+    private func fetchHistoryPage(_ cursor: WatchProgressHistoryPage.Cursor?, pagesFetched: Int = 0) {
+        WebRequest.requestWatchProgressHistory(cursor: cursor, pageSize: pageSize) { [weak self] page in
+            DispatchQueue.main.async {
+                guard let self, self.isRefreshing else { return }
+                guard let page else {
+                    // Do not mark unresolved AIDs as checked on a network/decode failure.
+                    self.finishRefresh(markTargetsChecked: false)
+                    return
+                }
+
+                for item in page.list where item.history.business == "archive" && item.history.oid > 0 {
+                    let aid = item.history.oid
+                    self.historyAids.insert(aid)
+
+                    let fraction: CGFloat
+                    if item.progress < 0 {
+                        fraction = 1
+                    } else if item.duration > 0 {
+                        fraction = min(max(CGFloat(item.progress) / CGFloat(item.duration), 0), 1)
+                    } else {
+                        continue
+                    }
+                    self.progressByAid[aid] = fraction
+                }
+
+                // Publish every page immediately instead of waiting for all target AIDs.
+                // This lets the first visible cards render while older history is fetched.
+                NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
+
+                let allTargetsFound = self.targetAids.isSubset(of: self.historyAids)
+                let next = page.cursor
+                let cursorAdvanced = cursor == nil || next != cursor
+                let hasMore = next.max > 0 && next.viewAt > 0 && cursorAdvanced
+
+                if allTargetsFound {
+                    self.nextCursor = next
+                    self.finishRefresh(markTargetsChecked: true)
+                } else if hasMore && pagesFetched + 1 < self.maxPagesPerBatch {
+                    self.nextCursor = next
+                    self.fetchHistoryPage(next, pagesFetched: pagesFetched + 1)
+                } else if hasMore {
+                    // Yield to the main queue between batches; continue from the saved cursor.
+                    self.nextCursor = next
+                    self.finishRefresh(markTargetsChecked: false)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        self.refreshIfNeeded(requiredAids: self.targetAids)
+                    }
+                } else {
+                    self.nextCursor = next
+                    self.cursorExhausted = true
+                    self.finishRefresh(markTargetsChecked: true)
+                }
+            }
+        }
+    }
+
+    private func finishRefresh(markTargetsChecked: Bool) {
+        if markTargetsChecked {
+            checkedAids.formUnion(targetAids)
+        }
+        lastRefreshAt = Date()
+        isRefreshing = false
+        NotificationCenter.default.post(name: .watchProgressDidUpdate, object: self)
+    }
 }
 
 struct AnyDispplayData: Hashable {
@@ -105,6 +241,7 @@ class FeedCollectionViewController: UIViewController {
         set {
             _displayData = newValue.map { AnyDispplayData(data: $0) }.uniqued()
             finished = false
+            refreshWatchProgressForCurrentItems()
         }
         get {
             _displayData.map { $0.data }
@@ -138,6 +275,7 @@ class FeedCollectionViewController: UIViewController {
     func appendData(displayData: [any DisplayData]) {
         isLoading = false
         _displayData.append(contentsOf: displayData.map { AnyDispplayData(data: $0) }.filter({ !_displayData.contains($0) }))
+        refreshWatchProgressForCurrentItems()
         if displayData.count < pageSize - 5 || displayData.count == 0 {
             finished = true
             return
@@ -160,7 +298,17 @@ class FeedCollectionViewController: UIViewController {
         collectionView.delegate = self
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        refreshWatchProgressForCurrentItems(force: true)
+    }
+
     // MARK: - Private
+
+    private func refreshWatchProgressForCurrentItems(force: Bool = false) {
+        let aids = Set(_displayData.compactMap { $0.data.watchProgressAid })
+        WatchProgressStore.shared.refreshIfNeeded(force: force, requiredAids: aids)
+    }
 
     private func makeCollectionViewLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout {

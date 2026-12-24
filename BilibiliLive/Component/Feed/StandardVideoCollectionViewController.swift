@@ -12,6 +12,10 @@ protocol PlayableData: DisplayData {
     var cid: Int { get }
 }
 
+extension PlayableData {
+    var watchProgressAid: Int? { aid > 0 ? aid : nil }
+}
+
 class StandardVideoCollectionViewController<T: PlayableData>: UIViewController, BLTabBarContentVCProtocol {
     let collectionVC = FeedCollectionViewController()
     var lastReloadDate = Date()
