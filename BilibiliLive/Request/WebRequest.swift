@@ -314,6 +314,32 @@ extension WebRequest {
         }
     }
 
+    /// Fetch one page of cloud watch history using Bilibili's cursor-based history API.
+    static func requestWatchProgressHistory(cursor: WatchProgressHistoryPage.Cursor?,
+                                            pageSize: Int = 30,
+                                            complete: ((WatchProgressHistoryPage?) -> Void)?) {
+        var parameters: Parameters = [
+            "type": "archive",
+            "ps": min(max(pageSize, 1), 30)
+        ]
+        if let cursor {
+            parameters["max"] = cursor.max
+            parameters["view_at"] = cursor.viewAt
+            parameters["business"] = cursor.business
+        }
+
+        request(url: "https://api.bilibili.com/x/web-interface/history/cursor",
+                parameters: parameters) { (result: Result<WatchProgressHistoryPage, RequestError>) in
+            switch result {
+            case .success(let page):
+                complete?(page)
+            case .failure(let error):
+                Logger.warn("Watch progress history request failed: \(error)")
+                complete?(nil)
+            }
+        }
+    }
+
     static func requestTopFeedRecommend(pageIndex: Int, pageSize: Int = 12) async throws -> WebTopFeedRecommendResponse {
         let safePageIndex = max(pageIndex, 1)
         let safePageSize = min(max(pageSize, 1), 30)
@@ -693,6 +719,35 @@ extension WebRequest.UpSpaceInfo : AvatarProviding {
     var avatar: URL? { face }
 }
 
+/// Minimal response model for Bilibili's cursor-based cloud history endpoint.
+struct WatchProgressHistoryPage: Codable {
+    struct Cursor: Codable, Equatable {
+        let max: Int
+        let viewAt: Int
+        let business: String
+
+        enum CodingKeys: String, CodingKey {
+            case max
+            case viewAt = "view_at"
+            case business
+        }
+    }
+
+    struct Item: Codable {
+        struct History: Codable {
+            let oid: Int
+            let business: String
+        }
+
+        let history: History
+        let progress: Int
+        let duration: Int
+    }
+
+    let cursor: Cursor
+    let list: [Item]
+}
+
 struct HistoryData: DisplayData, Codable {
     struct HistoryPage: Codable, Hashable {
         let cid: Int
@@ -712,6 +767,7 @@ struct HistoryData: DisplayData, Codable {
     // displayData
     let title: String
     var ownerName: String { owner.name }
+    var watchProgressAid: Int? { aid > 0 ? aid : nil }
     var avatar: URL? {
         if owner.face != nil {
             return URL(string: owner.face!)
@@ -726,7 +782,7 @@ struct HistoryData: DisplayData, Codable {
     var overlay: DisplayOverlay? {
         var leftItems = [DisplayOverlay.DisplayOverlayItem]()
         var rightItems = [DisplayOverlay.DisplayOverlayItem]()
-        rightItems.append(DisplayOverlay.DisplayOverlayItem(icon: nil, text: "\(TimeInterval(progress).timeString())/\(TimeInterval(duration).timeString())"))
+        rightItems.append(DisplayOverlay.DisplayOverlayItem(icon: nil, text: TimeInterval(duration).timeString()))
         return DisplayOverlay(leftItems: leftItems, rightItems: rightItems)
     }
 
@@ -862,6 +918,7 @@ struct VideoDetail: Codable, Hashable {
                 let cid: Int
                 let arc: Arc
                 let title: String
+                var watchProgressAid: Int? { aid > 0 ? aid : nil }
 
                 struct Arc: Codable, Hashable {
                     let pic: URL
@@ -889,6 +946,7 @@ struct VideoDetail: Codable, Hashable {
 }
 
 extension VideoDetail: DisplayData {
+    var watchProgressAid: Int? { View.aid }
     var title: String { View.title }
     var ownerName: String { View.owner.name }
     var pic: URL? { View.pic }

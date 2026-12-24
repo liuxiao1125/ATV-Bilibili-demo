@@ -20,6 +20,10 @@ class FeedCollectionViewCell: BLMotionCollectionViewCell {
     private let infoView = UIView()
     private let avatarView = UIImageView()
     private let overlayView = BLOverlayView()
+    private let watchProgressTrack = UIView()
+    private let watchProgressFill = CALayer()
+    private var watchProgressFraction: CGFloat = 0
+    private var currentWatchProgressAid: Int?
 
     override func setup() {
         super.setup()
@@ -46,6 +50,19 @@ class FeedCollectionViewCell: BLMotionCollectionViewCell {
         }
         overlayView.layer.cornerRadius = imageView.layer.cornerRadius
         overlayView.clipsToBounds = true
+
+        // The progress strip sits in the bottom 4pt of the cover. Existing
+        // overlay labels remain above it and keep their original positions.
+        overlayView.addSubview(watchProgressTrack)
+        watchProgressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.28)
+        watchProgressTrack.isHidden = true
+        watchProgressTrack.layer.addSublayer(watchProgressFill)
+        watchProgressFill.backgroundColor = UIColor(red: 0.92, green: 0.18, blue: 0.23, alpha: 1).cgColor
+        watchProgressTrack.snp.makeConstraints { make in
+            make.leading.trailing.bottom.equalToSuperview()
+            make.height.equalTo(4)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(handleWatchProgressDidUpdate), name: .watchProgressDidUpdate, object: nil)
 
         contentView.addSubview(infoView)
         infoView.snp.makeConstraints { make in
@@ -94,7 +111,15 @@ class FeedCollectionViewCell: BLMotionCollectionViewCell {
         upLabel.minimumScaleFactor = 0.1
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        watchProgressFill.frame = CGRect(x: 0, y: 0, width: watchProgressTrack.bounds.width * watchProgressFraction, height: watchProgressTrack.bounds.height)
+    }
+
     func setup(data: any DisplayData) {
+        WatchProgressStore.shared.refreshIfNeeded()
+        currentWatchProgressAid = data.watchProgressAid
+        updateWatchProgress()
         titleLabel.text = data.title
         if let overlay = data.overlay {
             overlayView.isHidden = false
@@ -148,11 +173,34 @@ class FeedCollectionViewCell: BLMotionCollectionViewCell {
         onLongPress?()
     }
 
+    @objc private func handleWatchProgressDidUpdate() {
+        updateWatchProgress()
+    }
+
+    private func updateWatchProgress() {
+        guard let progress = WatchProgressStore.shared.progress(for: currentWatchProgressAid), progress > 0 else {
+            watchProgressFraction = 0
+            watchProgressTrack.isHidden = true
+            setNeedsLayout()
+            return
+        }
+        watchProgressFraction = min(max(progress, 0), 1)
+        watchProgressTrack.isHidden = false
+        setNeedsLayout()
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         onLongPress = nil
         avatarView.image = nil
+        currentWatchProgressAid = nil
+        watchProgressFraction = 0
+        watchProgressTrack.isHidden = true
         stopScroll()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: .watchProgressDidUpdate, object: nil)
     }
 }
 
