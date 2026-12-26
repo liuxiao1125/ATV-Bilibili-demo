@@ -423,13 +423,7 @@ class VideoDetailViewController: UIViewController {
                 }
                 pages = info.episodes.map({ VideoPage(cid: $0.cid, page: $0.aid, epid: $0.id, from: "", part: $0.title + " " + $0.long_title) })
             }
-            var data = try await WebRequest.requestDetailVideo(aid: aid)
-            if !isBangumi,
-               let location = try? await WebRequest.requestVideoPublishLocation(aid: aid),
-               !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            {
-                data.View.pub_location = location
-            }
+            let data = try await WebRequest.requestDetailVideo(aid: aid)
             self.data = data
 
             if let redirect = data.View.redirect_url?.lastPathComponent, redirect.starts(with: "ep"), let id = Int(redirect.dropFirst(2)), !isBangumi {
