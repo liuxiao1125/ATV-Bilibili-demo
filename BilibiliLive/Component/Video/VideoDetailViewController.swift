@@ -91,6 +91,8 @@ class VideoDetailViewController: UIViewController {
     private var playTimeInSecond: Int?
     private var subType: Int?
     private var data: VideoDetail?
+    private weak var immersiveGradientView: UIView?
+    private var immersiveGradientLayer: CAGradientLayer?
     @IBOutlet var scrollView: UIScrollView!
     private var didSentCoins = 0 {
         didSet {
@@ -133,6 +135,7 @@ class VideoDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        setupImmersiveHeroLayout()
         pageCollectionView.register(BLTextOnlyCollectionViewCell.self, forCellWithReuseIdentifier: String(describing: BLTextOnlyCollectionViewCell.self))
         pageCollectionView.collectionViewLayout = makePageCollectionViewLayout()
         pageCollectionView.clipsToBounds = false
@@ -195,6 +198,110 @@ class VideoDetailViewController: UIViewController {
         playTimeInSecond = lastTime
         lastPlayCid = episode.cid
         lastPlayTitle = episode.title + " " + episode.long_title
+    }
+
+    private func setupImmersiveHeroLayout() {
+        guard let heroView = coverImageView.superview,
+              let authorStackView = upButton.superview as? UIStackView,
+              let statsStackView = playCountLabel.superview?.superview as? UIStackView
+        else {
+            return
+        }
+
+        // Remove only the storyboard constraints that define the old hero composition.
+        let heroViews: [UIView] = [coverImageView, titleLabel, authorStackView, statsStackView, noteView]
+        let oldHeroConstraints = heroView.constraints.filter { constraint in
+            let firstView = constraint.firstItem as? UIView
+            let secondView = constraint.secondItem as? UIView
+            return heroViews.contains(where: { $0 === firstView }) ||
+                heroViews.contains(where: { $0 === secondView })
+        }
+        NSLayoutConstraint.deactivate(oldHeroConstraints)
+        NSLayoutConstraint.deactivate(coverImageView.constraints)
+
+        // The author layout uses a taller creator row. Keep the avatar's proportional
+        // height constraint and replace only the old fixed 60pt stack height.
+        let oldCreatorHeight = authorStackView.constraints.filter {
+            ($0.firstItem as? UIView) === authorStackView && $0.firstAttribute == .height
+        }
+        NSLayoutConstraint.deactivate(oldCreatorHeight)
+
+        coverImageView.contentMode = .scaleAspectFill
+        coverImageView.clipsToBounds = true
+
+        let gradientView = UIView()
+        gradientView.isUserInteractionEnabled = false
+        gradientView.translatesAutoresizingMaskIntoConstraints = false
+        heroView.insertSubview(gradientView, aboveSubview: coverImageView)
+        immersiveGradientView = gradientView
+
+        let gradientLayer = CAGradientLayer()
+        gradientLayer.startPoint = CGPoint(x: 0, y: 0.5)
+        gradientLayer.endPoint = CGPoint(x: 1, y: 0.5)
+        gradientView.layer.addSublayer(gradientLayer)
+        immersiveGradientLayer = gradientLayer
+        updateImmersiveGradientAppearance()
+
+        NSLayoutConstraint.activate([
+            // Large 16:10 cover extending below the hero row, as in issue #84 feature 3.
+            coverImageView.topAnchor.constraint(equalTo: heroView.topAnchor),
+            coverImageView.trailingAnchor.constraint(equalTo: heroView.trailingAnchor),
+            coverImageView.heightAnchor.constraint(equalToConstant: 920),
+            coverImageView.widthAnchor.constraint(equalTo: coverImageView.heightAnchor, multiplier: 1.6),
+
+            // Left-side appearance gradient that fades into the cover image.
+            gradientView.leadingAnchor.constraint(equalTo: heroView.leadingAnchor),
+            gradientView.topAnchor.constraint(equalTo: heroView.topAnchor),
+            gradientView.widthAnchor.constraint(equalToConstant: 1100),
+            gradientView.heightAnchor.constraint(equalToConstant: 920),
+
+            titleLabel.topAnchor.constraint(equalTo: heroView.topAnchor, constant: 60),
+            titleLabel.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
+            titleLabel.trailingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 960),
+            titleLabel.heightAnchor.constraint(equalToConstant: 69),
+
+            authorStackView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 24),
+            authorStackView.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
+            authorStackView.heightAnchor.constraint(equalToConstant: 120),
+
+            statsStackView.topAnchor.constraint(equalTo: authorStackView.bottomAnchor, constant: 16),
+            statsStackView.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
+            statsStackView.heightAnchor.constraint(equalToConstant: 128),
+
+            noteView.topAnchor.constraint(equalTo: statsStackView.bottomAnchor, constant: 16),
+            noteView.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
+            noteView.widthAnchor.constraint(equalToConstant: 880),
+            noteView.heightAnchor.constraint(equalToConstant: 264),
+            heroView.bottomAnchor.constraint(equalTo: noteView.bottomAnchor, constant: 40),
+        ])
+
+        // Keep all text and controls above the gradient overlay.
+        heroView.bringSubviewToFront(titleLabel)
+        heroView.bringSubviewToFront(authorStackView)
+        heroView.bringSubviewToFront(statsStackView)
+        heroView.bringSubviewToFront(noteView)
+    }
+
+    private func updateImmersiveGradientAppearance() {
+        guard let gradientLayer = immersiveGradientLayer else { return }
+        let baseColor = traitCollection.userInterfaceStyle == .dark ? UIColor.black : UIColor.white
+        gradientLayer.colors = [
+            baseColor.cgColor,
+            baseColor.withAlphaComponent(0.96).cgColor,
+            baseColor.withAlphaComponent(0.72).cgColor,
+            baseColor.withAlphaComponent(0).cgColor,
+        ]
+        gradientLayer.locations = [0, 0.52, 0.78, 1]
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        immersiveGradientLayer?.frame = immersiveGradientView?.bounds ?? .zero
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateImmersiveGradientAppearance()
     }
 
     private func setupPageRangeCollectionView() {
@@ -316,7 +423,14 @@ class VideoDetailViewController: UIViewController {
                 }
                 pages = info.episodes.map({ VideoPage(cid: $0.cid, page: $0.aid, epid: $0.id, from: "", part: $0.title + " " + $0.long_title) })
             }
-            let data = try await WebRequest.requestDetailVideo(aid: aid)
+            var data = try await WebRequest.requestDetailVideo(aid: aid)
+            if !isBangumi,
+               let publishInfo = try? await WebRequest.requestVideoPublishLocation(aid: aid),
+               let location = publishInfo.pub_location,
+               !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            {
+                data.View.pub_location = location
+            }
             self.data = data
 
             if let redirect = data.View.redirect_url?.lastPathComponent, redirect.starts(with: "ep"), let id = Int(redirect.dropFirst(2)), !isBangumi {
