@@ -372,8 +372,9 @@ extension WebRequest {
         try await request(url: "https://api.bilibili.com/x/web-interface/view/detail", parameters: ["aid": aid])
     }
 
-    static func requestVideoPublishLocation(aid: Int) async throws -> VideoPublishLocation {
-        try await request(url: "https://api.bilibili.com/x/web-interface/view", parameters: ["aid": aid])
+    static func requestVideoPublishLocation(aid: Int) async throws -> String? {
+        let response = try await requestJSON(url: "https://api.bilibili.com/x/web-interface/view", parameters: ["aid": aid])
+        return response["pub_location"].string
     }
 
     static func requestFavVideosList() async throws -> [FavListData] {
@@ -869,10 +870,6 @@ class FavListData: Codable, Hashable {
         self.id = id
         self.currentPage = currentPage
     }
-}
-
-struct VideoPublishLocation: Decodable {
-    let pub_location: String?
 }
 
 struct VideoDetail: Codable, Hashable {
