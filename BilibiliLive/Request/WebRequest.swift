@@ -885,6 +885,7 @@ struct VideoDetail: Codable, Hashable {
         let redirect_url: URL?
         let stat: Stat
         var ctime: Int?
+        var pub_location: String? = nil
         struct Stat: Codable, Hashable {
             let favorite: Int
             let coin: Int
