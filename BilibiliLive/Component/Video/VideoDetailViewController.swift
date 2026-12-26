@@ -43,14 +43,6 @@ class VideoDetailViewController: UIViewController {
     @IBOutlet var danmakuLabel: UILabel!
     @IBOutlet var uploadTimeLabel: UILabel!
     @IBOutlet var bvidLabel: UILabel!
-    private let pubLocationLabel: UILabel = {
-        let label = UILabel()
-        label.font = .systemFont(ofSize: 28)
-        label.numberOfLines = 1
-        label.lineBreakMode = .byTruncatingTail
-        label.isHidden = true
-        return label
-    }()
     @IBOutlet var followersLabel: UILabel!
     @IBOutlet var avatarImageView: UIImageView!
     @IBOutlet var favButton: BLCustomButton!
@@ -143,10 +135,6 @@ class VideoDetailViewController: UIViewController {
         replysCollectionView.clipsToBounds = false
         setupPageRangeCollectionView()
         recommandCollectionView.register(RelatedVideoCell.self, forCellWithReuseIdentifier: String(describing: RelatedVideoCell.self))
-        if let metadataStack = bvidLabel.superview as? UIStackView {
-            let index = metadataStack.arrangedSubviews.firstIndex(of: bvidLabel).map { $0 + 1 } ?? metadataStack.arrangedSubviews.count
-            metadataStack.insertArrangedSubview(pubLocationLabel, at: index)
-        }
         ugcCollectionView.register(RelatedVideoCell.self, forCellWithReuseIdentifier: String(describing: RelatedVideoCell.self))
         recommandCollectionView.collectionViewLayout = makeRelatedVideoCollectionViewLayout()
         ugcCollectionView.collectionViewLayout = makeRelatedVideoCollectionViewLayout()
@@ -434,8 +422,8 @@ class VideoDetailViewController: UIViewController {
             }
             var data = try await WebRequest.requestDetailVideo(aid: aid)
             if !isBangumi,
-               let publishInfo = try? await WebRequest.requestVideoPublishLocation(aid: aid),
-               let location = publishInfo.pub_location,
+               let location = try? await WebRequest.requestVideoPublishLocation(aid: aid),
+               let location,
                !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             {
                 data.View.pub_location = location
@@ -546,13 +534,12 @@ class VideoDetailViewController: UIViewController {
         danmakuLabel.text = data.View.stat.danmaku.numberString()
         followersLabel.text = (data.Card.follower ?? 0).numberString() + "粉丝"
         uploadTimeLabel.text = data.View.date
-        bvidLabel.text = data.View.bvid
-        if let location = data.View.pub_location?.trimmingCharacters(in: .whitespacesAndNewlines), !location.isEmpty {
-            pubLocationLabel.text = location.hasPrefix("发布于") ? location : "发布于\(location)"
-            pubLocationLabel.isHidden = false
+        let publishLocation = data.View.pub_location?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let publishLocation, !publishLocation.isEmpty {
+            let suffix = publishLocation.hasPrefix("发布于") ? publishLocation : "发布于\(publishLocation)"
+            bvidLabel.text = [data.View.bvid, suffix].compactMap { $0 }.joined(separator: "  ·  ")
         } else {
-            pubLocationLabel.text = nil
-            pubLocationLabel.isHidden = true
+            bvidLabel.text = data.View.bvid
         }
         coinButton.title = data.View.stat.coin.numberString()
         favButton.title = data.View.stat.favorite.numberString()
