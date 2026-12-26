@@ -372,6 +372,10 @@ extension WebRequest {
         try await request(url: "https://api.bilibili.com/x/web-interface/view/detail", parameters: ["aid": aid])
     }
 
+    static func requestVideoPublishLocation(aid: Int) async throws -> VideoPublishLocation {
+        try await request(url: "https://api.bilibili.com/x/web-interface/view", parameters: ["aid": aid])
+    }
+
     static func requestFavVideosList() async throws -> [FavListData] {
         guard let mid = ApiRequest.getToken()?.mid else { return [] }
         struct Resp: Codable {
@@ -867,6 +871,10 @@ class FavListData: Codable, Hashable {
     }
 }
 
+struct VideoPublishLocation: Decodable {
+    let pub_location: String?
+}
+
 struct VideoDetail: Codable, Hashable {
     struct Info: Codable, Hashable {
         let aid: Int
@@ -941,7 +949,7 @@ struct VideoDetail: Codable, Hashable {
         let follower: Int?
     }
 
-    let View: Info
+    var View: Info
     let Related: [Info]
     let Card: Owner
 }
