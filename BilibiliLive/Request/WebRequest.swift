@@ -369,12 +369,20 @@ extension WebRequest {
     }
 
     static func requestDetailVideo(aid: Int) async throws -> VideoDetail {
-        try await request(url: "https://api.bilibili.com/x/web-interface/view/detail", parameters: ["aid": aid])
-    }
+        let response = try await requestJSON(
+            url: "https://api.bilibili.com/x/web-interface/view/detail",
+            parameters: ["aid": aid]
+        )
+        let rawData = try response.rawData()
+        var detail = try JSONDecoder().decode(VideoDetail.self, from: rawData)
 
-    static func requestVideoPublishLocation(aid: Int) async throws -> String? {
-        let response = try await requestJSON(url: "https://api.bilibili.com/x/web-interface/view", parameters: ["aid": aid])
-        return response["pub_location"].string
+        // The publish location belongs to data.View, not the top-level data object.
+        // Read it directly from the API JSON so it does not depend on model key mapping.
+        if let publishLocation = response["View"]["pub_location"].string,
+           !publishLocation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            detail.View.pub_location = publishLocation
+        }
+        return detail
     }
 
     static func requestFavVideosList() async throws -> [FavListData] {
