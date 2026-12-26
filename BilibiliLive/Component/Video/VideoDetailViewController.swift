@@ -210,11 +210,20 @@ class VideoDetailViewController: UIViewController {
 
         // Remove only the storyboard constraints that define the old hero composition.
         let heroViews: [UIView] = [coverImageView, titleLabel, authorStackView, statsStackView, noteView]
-        let oldHeroConstraints = heroView.constraints.filter { constraint in
-            let firstView = constraint.firstItem as? UIView
-            let secondView = constraint.secondItem as? UIView
-            return heroViews.contains(where: { $0 === firstView }) ||
-                heroViews.contains(where: { $0 === secondView })
+        var ancestorViews = [UIView]()
+        var ancestor: UIView? = heroView
+        while let current = ancestor {
+            ancestorViews.append(current)
+            ancestor = current.superview
+        }
+        let oldHeroConstraints = ancestorViews.flatMap { container in
+            container.constraints.filter { constraint in
+                let firstView = constraint.firstItem as? UIView
+                let secondView = constraint.secondItem as? UIView
+                let firstMatches = firstView.map { candidate in heroViews.contains(where: { $0 === candidate }) } ?? false
+                let secondMatches = secondView.map { candidate in heroViews.contains(where: { $0 === candidate }) } ?? false
+                return firstMatches || secondMatches
+            }
         }
         NSLayoutConstraint.deactivate(oldHeroConstraints)
         NSLayoutConstraint.deactivate(coverImageView.constraints)
