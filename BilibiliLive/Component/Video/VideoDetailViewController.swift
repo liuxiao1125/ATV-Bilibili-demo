@@ -267,7 +267,7 @@ class VideoDetailViewController: UIViewController {
             titleLabel.topAnchor.constraint(equalTo: heroView.topAnchor, constant: 60),
             titleLabel.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
             titleLabel.trailingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 960),
-            titleLabel.heightAnchor.constraint(equalToConstant: 69),
+            titleLabel.heightAnchor.constraint(equalToConstant: 58),
 
             authorStackView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 24),
             authorStackView.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
