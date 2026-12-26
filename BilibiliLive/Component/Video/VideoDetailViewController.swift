@@ -691,7 +691,7 @@ extension VideoDetailViewController: UICollectionViewDataSource {
         case recommandCollectionView:
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: String(describing: RelatedVideoCell.self), for: indexPath) as! RelatedVideoCell
             if let related = data?.Related[indexPath.row] {
-                cell.update(data: related)
+                cell.update(related: related)
             }
             return cell
         default:
@@ -747,7 +747,7 @@ extension VideoDetailViewController {
         UICollectionViewCompositionalLayout {
             _, _ in
             let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0),
-                                                  heightDimension: .estimated(200))
+                                                  heightDimension: .estimated(230))
             let item = NSCollectionLayoutItem(layoutSize: itemSize)
             let groupSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(0.18), heightDimension: .estimated(200))
             let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, subitems: [item])
@@ -763,10 +763,12 @@ extension VideoDetailViewController {
 class RelatedVideoCell: BLMotionCollectionViewCell {
     let titleLabel = MarqueeLabel()
     let imageView = UIImageView()
+    private let overlayView = BLOverlayView()
+    private let ownerDateLabel = UILabel()
+
     override func setup() {
         super.setup()
         contentView.addSubview(imageView)
-        contentView.addSubview(titleLabel)
         imageView.snp.makeConstraints { make in
             make.top.left.right.equalToSuperview()
             make.width.equalTo(imageView.snp.height).multipliedBy(14.0 / 9)
@@ -774,19 +776,53 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
         imageView.layer.cornerRadius = 12
         imageView.clipsToBounds = true
         imageView.contentMode = .scaleAspectFill
+
+        imageView.addSubview(overlayView)
+        overlayView.fontSize = 18
+        overlayView.isUserInteractionEnabled = false
+        overlayView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
+
+        contentView.addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in
-            make.left.right.bottom.equalToSuperview()
+            make.left.right.equalToSuperview()
             make.top.equalTo(imageView.snp.bottom).offset(6)
         }
         titleLabel.setContentHuggingPriority(.required, for: .vertical)
         titleLabel.font = UIFont.systemFont(ofSize: 28)
         titleLabel.fadeLength = 60
+
+        contentView.addSubview(ownerDateLabel)
+        ownerDateLabel.font = UIFont.systemFont(ofSize: 20)
+        ownerDateLabel.textColor = UIColor(named: "secondaryLabelColor") ?? UIColor.secondaryLabel
+        ownerDateLabel.lineBreakMode = .byTruncatingTail
+        ownerDateLabel.snp.makeConstraints { make in
+            make.left.right.equalToSuperview()
+            make.top.equalTo(titleLabel.snp.bottom).offset(4)
+            make.bottom.equalToSuperview()
+        }
+        ownerDateLabel.setContentHuggingPriority(.required, for: .vertical)
         stopScroll()
     }
 
+    // 普通分集卡片沿用原有展示，不显示推荐视频专属元数据。
     func update(data: any DisplayData) {
         titleLabel.text = data.title
+        ownerDateLabel.isHidden = true
+        overlayView.isHidden = true
         imageView.kf.setImage(with: data.pic, options: [.processor(DownsamplingImageProcessor(size: CGSize(width: 360, height: 202))), .cacheOriginalImage])
+    }
+
+    // 详情页推荐视频：封面叠加播放量、弹幕数和时长，标题下显示作者与发布时间。
+    func update(related data: VideoDetail.Info) {
+        update(data: data)
+        if let overlay = data.overlay {
+            overlayView.isHidden = false
+            overlayView.configure(overlay)
+        }
+        ownerDateLabel.text = [data.ownerName, data.date].compactMap { $0 }.joined(separator: " · ")
+        ownerDateLabel.isHidden = ownerDateLabel.text?.isEmpty ?? true
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
@@ -811,6 +847,11 @@ class RelatedVideoCell: BLMotionCollectionViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         stopScroll()
+        titleLabel.text = nil
+        ownerDateLabel.text = nil
+        ownerDateLabel.isHidden = true
+        overlayView.isHidden = true
+        imageView.image = nil
     }
 }
 
