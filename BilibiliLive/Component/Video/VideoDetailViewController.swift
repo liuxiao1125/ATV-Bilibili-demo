@@ -423,7 +423,6 @@ class VideoDetailViewController: UIViewController {
             var data = try await WebRequest.requestDetailVideo(aid: aid)
             if !isBangumi,
                let location = try? await WebRequest.requestVideoPublishLocation(aid: aid),
-               let location,
                !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             {
                 data.View.pub_location = location
