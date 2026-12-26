@@ -190,6 +190,7 @@ class VideoDetailViewController: UIViewController {
 
     private func setupImmersiveHeroLayout() {
         guard let heroView = coverImageView.superview,
+              let actionButtonRow = playButton.superview,
               let authorStackView = upButton.superview as? UIStackView,
               let statsStackView = playCountLabel.superview?.superview as? UIStackView
         else {
@@ -243,14 +244,16 @@ class VideoDetailViewController: UIViewController {
             // Large 16:10 cover extending below the hero row, as in issue #84 feature 3.
             coverImageView.topAnchor.constraint(equalTo: heroView.topAnchor),
             coverImageView.trailingAnchor.constraint(equalTo: heroView.trailingAnchor),
-            coverImageView.heightAnchor.constraint(equalToConstant: 920),
+            // End the hero artwork at the bottom of the action-button row,
+            // rather than letting it overlap the next section heading.
+            coverImageView.bottomAnchor.constraint(equalTo: actionButtonRow.bottomAnchor),
             coverImageView.widthAnchor.constraint(equalTo: coverImageView.heightAnchor, multiplier: 1.6),
 
             // Left-side appearance gradient that fades into the cover image.
             gradientView.leadingAnchor.constraint(equalTo: heroView.leadingAnchor),
             gradientView.topAnchor.constraint(equalTo: heroView.topAnchor),
             gradientView.widthAnchor.constraint(equalToConstant: 1100),
-            gradientView.heightAnchor.constraint(equalToConstant: 920),
+            gradientView.bottomAnchor.constraint(equalTo: coverImageView.bottomAnchor),
 
             titleLabel.topAnchor.constraint(equalTo: heroView.topAnchor, constant: 60),
             titleLabel.leadingAnchor.constraint(equalTo: heroView.leadingAnchor, constant: 80),
