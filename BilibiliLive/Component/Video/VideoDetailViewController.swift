@@ -43,6 +43,14 @@ class VideoDetailViewController: UIViewController {
     @IBOutlet var danmakuLabel: UILabel!
     @IBOutlet var uploadTimeLabel: UILabel!
     @IBOutlet var bvidLabel: UILabel!
+    private let pubLocationLabel: UILabel = {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 28)
+        label.numberOfLines = 1
+        label.lineBreakMode = .byTruncatingTail
+        label.isHidden = true
+        return label
+    }()
     @IBOutlet var followersLabel: UILabel!
     @IBOutlet var avatarImageView: UIImageView!
     @IBOutlet var favButton: BLCustomButton!
@@ -132,6 +140,10 @@ class VideoDetailViewController: UIViewController {
         replysCollectionView.clipsToBounds = false
         setupPageRangeCollectionView()
         recommandCollectionView.register(RelatedVideoCell.self, forCellWithReuseIdentifier: String(describing: RelatedVideoCell.self))
+        if let metadataStack = bvidLabel.superview as? UIStackView {
+            let index = metadataStack.arrangedSubviews.firstIndex(of: bvidLabel).map { $0 + 1 } ?? metadataStack.arrangedSubviews.count
+            metadataStack.insertArrangedSubview(pubLocationLabel, at: index)
+        }
         ugcCollectionView.register(RelatedVideoCell.self, forCellWithReuseIdentifier: String(describing: RelatedVideoCell.self))
         recommandCollectionView.collectionViewLayout = makeRelatedVideoCollectionViewLayout()
         ugcCollectionView.collectionViewLayout = makeRelatedVideoCollectionViewLayout()
@@ -412,6 +424,13 @@ class VideoDetailViewController: UIViewController {
         followersLabel.text = (data.Card.follower ?? 0).numberString() + "粉丝"
         uploadTimeLabel.text = data.View.date
         bvidLabel.text = data.View.bvid
+        if let location = data.View.pub_location?.trimmingCharacters(in: .whitespacesAndNewlines), !location.isEmpty {
+            pubLocationLabel.text = location.hasPrefix("发布于") ? location : "发布于\(location)"
+            pubLocationLabel.isHidden = false
+        } else {
+            pubLocationLabel.text = nil
+            pubLocationLabel.isHidden = true
+        }
         coinButton.title = data.View.stat.coin.numberString()
         favButton.title = data.View.stat.favorite.numberString()
         likeButton.title = data.View.stat.like.numberString()
