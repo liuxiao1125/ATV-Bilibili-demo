@@ -178,6 +178,10 @@ class VideoDetailViewController: UIViewController {
             self?.view.setNeedsLayout()
         }.store(in: &subscriptions)
 
+        // Match the existing metadata typography and color exactly.
+        publishLocationLabel.font = bvidLabel.font
+        publishLocationLabel.textColor = bvidLabel.textColor
+
         // The storyboard's BV label is only 124pt wide; appending publish location
         // to it makes the new text disappear under tail truncation. Give it its own label.
         if let metadataStack = bvidLabel.superview as? UIStackView,
