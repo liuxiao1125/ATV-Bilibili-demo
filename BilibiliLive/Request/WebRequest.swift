@@ -378,9 +378,15 @@ extension WebRequest {
 
         // The publish location belongs to data.View, not the top-level data object.
         // Read it directly from the API JSON so it does not depend on model key mapping.
-        if let publishLocation = response["View"]["pub_location"].string,
+        // Bilibili has returned this field in both the nested detail object and,
+        // on some responses, directly on the data object. Check both locations.
+        let publishLocation = response["View"]["pub_location"].string
+            ?? response["pub_location"].string
+        if let publishLocation,
            !publishLocation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            detail.View.pub_location = publishLocation
+            detail.View.pub_location = publishLocation.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            Logger.warn("Video publish location missing for aid=\(aid); detail View keys: \(response["View"].dictionary?.keys.sorted() ?? [])")
         }
         return detail
     }
