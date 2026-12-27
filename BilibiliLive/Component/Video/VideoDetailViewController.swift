@@ -43,6 +43,15 @@ class VideoDetailViewController: UIViewController {
     @IBOutlet var danmakuLabel: UILabel!
     @IBOutlet var uploadTimeLabel: UILabel!
     @IBOutlet var bvidLabel: UILabel!
+    private let publishLocationLabel: UILabel = {
+        let label = UILabel()
+        label.font = UIFont(name: "HelveticaNeue", size: 28) ?? .systemFont(ofSize: 28)
+        label.textColor = UIColor(named: "secondaryLabelColor") ?? UIColor.secondaryLabel
+        label.lineBreakMode = .byTruncatingTail
+        label.numberOfLines = 1
+        label.isHidden = true
+        return label
+    }()
     @IBOutlet var followersLabel: UILabel!
     @IBOutlet var avatarImageView: UIImageView!
     @IBOutlet var favButton: BLCustomButton!
@@ -168,6 +177,19 @@ class VideoDetailViewController: UIViewController {
             self?.repliesCollectionViewHeightConstraints.constant = newSize.height
             self?.view.setNeedsLayout()
         }.store(in: &subscriptions)
+
+        // The storyboard's BV label is only 124pt wide; appending publish location
+        // to it makes the new text disappear under tail truncation. Give it its own label.
+        if let metadataStack = bvidLabel.superview as? UIStackView,
+           let rootView = metadataStack.superview {
+            rootView.addSubview(publishLocationLabel)
+            publishLocationLabel.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                publishLocationLabel.leadingAnchor.constraint(equalTo: metadataStack.trailingAnchor, constant: 24),
+                publishLocationLabel.centerYAnchor.constraint(equalTo: metadataStack.centerYAnchor),
+                publishLocationLabel.trailingAnchor.constraint(lessThanOrEqualTo: rootView.safeAreaLayoutGuide.trailingAnchor)
+            ])
+        }
 
         Task { await fetchData(loadPlayerInfo: !startsPlaybackImmediately) }
     }
@@ -530,12 +552,14 @@ class VideoDetailViewController: UIViewController {
         danmakuLabel.text = data.View.stat.danmaku.numberString()
         followersLabel.text = (data.Card.follower ?? 0).numberString() + "粉丝"
         uploadTimeLabel.text = data.View.date
+        bvidLabel.text = data.View.bvid
         let publishLocation = data.View.pub_location?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let publishLocation, !publishLocation.isEmpty {
-            let suffix = publishLocation.hasPrefix("发布于") ? publishLocation : "发布于\(publishLocation)"
-            bvidLabel.text = [data.View.bvid, suffix].compactMap { $0 }.joined(separator: "  ·  ")
+            publishLocationLabel.text = publishLocation.hasPrefix("发布于") ? publishLocation : "发布于\(publishLocation)"
+            publishLocationLabel.isHidden = false
         } else {
-            bvidLabel.text = data.View.bvid
+            publishLocationLabel.text = nil
+            publishLocationLabel.isHidden = true
         }
         coinButton.title = data.View.stat.coin.numberString()
         favButton.title = data.View.stat.favorite.numberString()
