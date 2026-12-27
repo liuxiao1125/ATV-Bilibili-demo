@@ -6,6 +6,7 @@
 //
 
 import Alamofire
+import CryptoKit
 import Foundation
 import SwiftProtobuf
 import SwiftyJSON
@@ -368,6 +369,54 @@ extension WebRequest {
         }
     }
 
+    /// Fetch the publish location from Bilibili's Android app view endpoint.
+    /// The web view endpoints currently omit this field for some videos.
+    static func requestAppPublishLocation(aid: Int) async throws -> String? {
+        var parameters = [
+            "aid": String(aid),
+            "appkey": "1d8b6e7d45233436",
+            "build": "8160300",
+            "mobi_app": "android",
+            "platform": "android",
+            "ts": String(Int(Date().timeIntervalSince1970))
+        ]
+
+        let appSecret = "560c52ccd288fed045859ed18bffd973"
+        let rawQuery = parameters
+            .sorted { $0.key < $1.key }
+            .map { "\($0.key)=\($0.value)" }
+            .joined(separator: "&") + appSecret
+        let signature = Insecure.MD5.hash(data: Data(rawQuery.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+        parameters["sign"] = signature
+
+        var components = URLComponents(string: "https://app.bilibili.com/x/v2/view")!
+        components.queryItems = parameters
+            .sorted { $0.key < $1.key }
+            .map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = components.url else {
+            throw RequestError.decodeFail(message: "Invalid Bilibili app view URL")
+        }
+
+        var request = URLRequest(url: url)
+        request.setValue("Mozilla/5.0 BiliDroid/8.16.0", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 10
+
+        let (data, _) = try await URLSession.shared.data(for: request)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw RequestError.decodeFail(message: "Invalid Bilibili app view response")
+        }
+        let code = json["code"] as? Int ?? -1
+        guard code == 0 else {
+            let message = json["message"] as? String ?? "Unknown app view API error"
+            throw RequestError.statusFail(code: code, message: message)
+        }
+        let payload = json["data"] as? [String: Any]
+        return (payload?["pub_location"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func requestDetailVideo(aid: Int) async throws -> VideoDetail {
         let response = try await requestJSON(
             url: "https://api.bilibili.com/x/web-interface/view/detail",
@@ -394,6 +443,14 @@ extension WebRequest {
                 publishLocation = basicResponse["pub_location"].string
             } catch {
                 Logger.warn("Video publish location fallback request failed for aid=\(aid): \(error)")
+            }
+        }
+
+        if publishLocation?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+            do {
+                publishLocation = try await requestAppPublishLocation(aid: aid)
+            } catch {
+                Logger.warn("Video app publish location request failed for aid=\(aid): \(error)")
             }
         }
 
