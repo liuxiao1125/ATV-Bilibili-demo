@@ -380,13 +380,28 @@ extension WebRequest {
         // Read it directly from the API JSON so it does not depend on model key mapping.
         // Bilibili has returned this field in both the nested detail object and,
         // on some responses, directly on the data object. Check both locations.
-        let publishLocation = response["View"]["pub_location"].string
+        var publishLocation = response["View"]["pub_location"].string
             ?? response["pub_location"].string
+
+        // Some Bilibili responses expose the field on the basic view endpoint instead.
+        // Only make this second request when the detail response did not contain it.
+        if publishLocation?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
+            do {
+                let basicResponse = try await requestJSON(
+                    url: EndPoint.info,
+                    parameters: ["aid": aid]
+                )
+                publishLocation = basicResponse["pub_location"].string
+            } catch {
+                Logger.warn("Video publish location fallback request failed for aid=\(aid): \(error)")
+            }
+        }
+
         if let publishLocation,
            !publishLocation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             detail.View.pub_location = publishLocation.trimmingCharacters(in: .whitespacesAndNewlines)
         } else {
-            Logger.warn("Video publish location missing for aid=\(aid); detail View keys: \(response["View"].dictionary?.keys.sorted() ?? [])")
+            Logger.warn("Video publish location unavailable for aid=\(aid)")
         }
         return detail
     }
