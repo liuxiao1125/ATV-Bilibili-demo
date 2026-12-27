@@ -385,7 +385,7 @@ extension WebRequest {
 
         // Some Bilibili responses expose the field on the basic view endpoint instead.
         // Only make this second request when the detail response did not contain it.
-        if publishLocation?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
+        if publishLocation?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
             do {
                 let basicResponse = try await requestJSON(
                     url: EndPoint.info,
