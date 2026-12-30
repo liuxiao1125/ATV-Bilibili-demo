@@ -94,6 +94,8 @@ class VideoDetailViewController: UIViewController {
     private var data: VideoDetail?
     private weak var immersiveGradientView: UIView?
     private var immersiveGradientLayer: CAGradientLayer?
+    private var immersiveCoverFadeMaskLayer: CAGradientLayer?
+    private var immersiveOverlayFadeMaskLayer: CAGradientLayer?
     @IBOutlet var scrollView: UIScrollView!
     private var didSentCoins = 0 {
         didSet {
@@ -264,6 +266,33 @@ class VideoDetailViewController: UIViewController {
         gradientLayer.endPoint = CGPoint(x: 1, y: 0.5)
         gradientView.layer.addSublayer(gradientLayer)
         immersiveGradientLayer = gradientLayer
+
+        // Fade the hero artwork and its left-side tint into the blurred page
+        // backdrop instead of exposing a hard horizontal edge below the cover.
+        let coverFadeMask = CAGradientLayer()
+        coverFadeMask.startPoint = CGPoint(x: 0.5, y: 0)
+        coverFadeMask.endPoint = CGPoint(x: 0.5, y: 1)
+        coverFadeMask.colors = [
+            UIColor.black.cgColor,
+            UIColor.black.cgColor,
+            UIColor.clear.cgColor,
+        ]
+        coverFadeMask.locations = [0, 0.72, 1]
+        coverImageView.layer.mask = coverFadeMask
+        immersiveCoverFadeMaskLayer = coverFadeMask
+
+        let overlayFadeMask = CAGradientLayer()
+        overlayFadeMask.startPoint = CGPoint(x: 0.5, y: 0)
+        overlayFadeMask.endPoint = CGPoint(x: 0.5, y: 1)
+        overlayFadeMask.colors = [
+            UIColor.black.cgColor,
+            UIColor.black.cgColor,
+            UIColor.clear.cgColor,
+        ]
+        overlayFadeMask.locations = [0, 0.72, 1]
+        gradientView.layer.mask = overlayFadeMask
+        immersiveOverlayFadeMaskLayer = overlayFadeMask
+
         updateImmersiveGradientAppearance()
 
         NSLayoutConstraint.activate([
@@ -323,6 +352,8 @@ class VideoDetailViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         immersiveGradientLayer?.frame = immersiveGradientView?.bounds ?? .zero
+        immersiveCoverFadeMaskLayer?.frame = coverImageView.bounds
+        immersiveOverlayFadeMaskLayer?.frame = immersiveGradientView?.bounds ?? .zero
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
