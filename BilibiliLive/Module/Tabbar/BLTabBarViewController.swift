@@ -24,6 +24,18 @@ class BLTabBarViewController: UITabBarController, UITabBarControllerDelegate {
         reloadTabs(animated: false)
     }
 
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        // Selecting the already active tab is treated as a refresh.
+        // Selecting a different tab keeps the normal tab-switching behavior.
+        guard selectedViewController === viewController else { return true }
+
+        if let reloadVC = viewController as? BLTabBarContentVCProtocol {
+            print("send reload to \(reloadVC) from tab reselect")
+            reloadVC.reloadData()
+        }
+        return false
+    }
+
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         super.pressesEnded(presses, with: event)
         guard let buttonPress = presses.first?.type else { return }
