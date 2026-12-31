@@ -94,8 +94,8 @@ class VideoDetailViewController: UIViewController {
     private var data: VideoDetail?
     private weak var immersiveGradientView: UIView?
     private var immersiveGradientLayer: CAGradientLayer?
-    private var immersiveCoverFadeMaskLayer: CAGradientLayer?
-    private var immersiveOverlayFadeMaskLayer: CAGradientLayer?
+    private var immersiveCoverFadeMaskLayer: CALayer?
+    private var immersiveOverlayFadeMaskLayer: CALayer?
     @IBOutlet var scrollView: UIScrollView!
     private var didSentCoins = 0 {
         didSet {
@@ -267,29 +267,19 @@ class VideoDetailViewController: UIViewController {
         gradientView.layer.addSublayer(gradientLayer)
         immersiveGradientLayer = gradientLayer
 
-        // Fade the hero artwork and its left-side tint into the blurred page
-        // backdrop instead of exposing a hard horizontal edge below the cover.
-        let coverFadeMask = CAGradientLayer()
-        coverFadeMask.startPoint = CGPoint(x: 0.5, y: 0)
-        coverFadeMask.endPoint = CGPoint(x: 0.5, y: 1)
-        coverFadeMask.colors = [
-            UIColor.black.cgColor,
-            UIColor.black.cgColor,
-            UIColor.clear.cgColor,
-        ]
-        coverFadeMask.locations = [0, 0.72, 1]
+        // Use a combined alpha mask so the cover fades in from its left edge
+        // while retaining the existing fade at the bottom edge. Multiplying the
+        // two gradients avoids a hard vertical seam without changing the layout.
+        let fadeMaskImage = makeImmersiveFadeMaskImage()
+        let coverFadeMask = CALayer()
+        coverFadeMask.contents = fadeMaskImage
+        coverFadeMask.contentsGravity = .resize
         coverImageView.layer.mask = coverFadeMask
         immersiveCoverFadeMaskLayer = coverFadeMask
 
-        let overlayFadeMask = CAGradientLayer()
-        overlayFadeMask.startPoint = CGPoint(x: 0.5, y: 0)
-        overlayFadeMask.endPoint = CGPoint(x: 0.5, y: 1)
-        overlayFadeMask.colors = [
-            UIColor.black.cgColor,
-            UIColor.black.cgColor,
-            UIColor.clear.cgColor,
-        ]
-        overlayFadeMask.locations = [0, 0.72, 1]
+        let overlayFadeMask = CALayer()
+        overlayFadeMask.contents = fadeMaskImage
+        overlayFadeMask.contentsGravity = .resize
         gradientView.layer.mask = overlayFadeMask
         immersiveOverlayFadeMaskLayer = overlayFadeMask
 
@@ -335,6 +325,57 @@ class VideoDetailViewController: UIViewController {
         heroView.bringSubviewToFront(authorStackView)
         heroView.bringSubviewToFront(statsStackView)
         heroView.bringSubviewToFront(noteView)
+    }
+
+    private func makeImmersiveFadeMaskImage() -> CGImage? {
+        let size = CGSize(width: 256, height: 256)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { rendererContext in
+            let context = rendererContext.cgContext
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+
+            // Horizontal alpha: transparent at the cover's left edge, fully
+            // visible after the first 20% of its width.
+            let horizontalColors = [
+                UIColor.clear.cgColor,
+                UIColor.white.cgColor,
+                UIColor.white.cgColor,
+            ] as CFArray
+            let horizontalLocations: [CGFloat] = [0, 0.20, 1]
+            guard let horizontal = CGGradient(
+                colorsSpace: colorSpace,
+                colors: horizontalColors,
+                locations: horizontalLocations
+            ) else { return }
+            context.drawLinearGradient(
+                horizontal,
+                start: .zero,
+                end: CGPoint(x: size.width, y: 0),
+                options: []
+            )
+
+            // Multiply by the vertical alpha so the bottom fade remains intact.
+            context.setBlendMode(.destinationIn)
+            let verticalColors = [
+                UIColor.black.cgColor,
+                UIColor.black.cgColor,
+                UIColor.clear.cgColor,
+            ] as CFArray
+            let verticalLocations: [CGFloat] = [0, 0.72, 1]
+            guard let vertical = CGGradient(
+                colorsSpace: colorSpace,
+                colors: verticalColors,
+                locations: verticalLocations
+            ) else { return }
+            context.drawLinearGradient(
+                vertical,
+                start: .zero,
+                end: CGPoint(x: 0, y: size.height),
+                options: []
+            )
+        }
+        return image.cgImage
     }
 
     private func updateImmersiveGradientAppearance() {
